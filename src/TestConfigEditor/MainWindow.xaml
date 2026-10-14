@@ -103,7 +103,7 @@
         </Grid>
 
         <Expander Grid.Row="2" Header="配置错误" IsExpanded="{Binding HasErrors, Mode=OneWay}" Visibility="{Binding HasErrors, Converter={StaticResource BoolToVisibility}}" Background="#FFF7F5" BorderBrush="#F4B8AF" BorderThickness="1" Margin="12,0,12,8" MaxHeight="190">
-            <ListBox ItemsSource="{Binding Errors}" BorderThickness="0" Background="Transparent"><ListBox.ItemTemplate><DataTemplate><DockPanel Margin="6"><Button DockPanel.Dock="Right" Content="定位" Command="{Binding DataContext.LocateErrorCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource OutlineSmallButtonStyle}"/><TextBlock VerticalAlignment="Center"><Run Text="{Binding Location}" FontWeight="SemiBold"/><Run Text="："/><Run Text="{Binding Message}"/></TextBlock></DockPanel></DataTemplate></ListBox.ItemTemplate></ListBox>
+            <ListBox ItemsSource="{Binding Errors}" BorderThickness="0" Background="Transparent"><ListBox.ItemTemplate><DataTemplate><DockPanel Margin="6"><Button DockPanel.Dock="Right" Content="定位" Command="{Binding DataContext.LocateErrorCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource OutlineSmallButtonStyle}"/><TextBlock VerticalAlignment="Center"><Run Text="{Binding Location, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="："/><Run Text="{Binding Message, Mode=OneWay}"/></TextBlock></DockPanel></DataTemplate></ListBox.ItemTemplate></ListBox>
         </Expander>
         <StatusBar Grid.Row="3" Background="White" BorderBrush="#E2E7EE" BorderThickness="0,1,0,0"><StatusBarItem Content="{Binding StatusText}"/><Separator/><StatusBarItem Content="{Binding CurrentPath}"/></StatusBar>
     </Grid>

@@ -22,6 +22,12 @@ public sealed class MainWindowRuntimeTests
                 var top = new TestItem { TopTestItem = "Top" };
                 var sub = new SubTestItem { Name = "Sub" };
                 sub.Enable.Add(new EnableItem { ChannelName = "Channel", IsEnabled = true });
+                sub.Parameters.Add(new ParamCfgItem
+                {
+                    Name = new FlexibleText("CurrLev"), SetVal = new FlexibleText("2.5"),
+                    Low = new FlexibleText("1.5"), High = new FlexibleText("1.5"),
+                    Unit = new FlexibleText("A"), Comment = new FlexibleText(string.Empty)
+                });
                 top.SubTestItems.Add(sub); config.TestItems.Add(top);
                 var validation = new ValidationService();
                 var viewModel = new MainWindowViewModel("C:\\Temp\\SequenceParamCFG.json", config,
@@ -33,6 +39,9 @@ public sealed class MainWindowRuntimeTests
                 window.Show();
                 window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                 Assert.True(window.IsVisible);
+                viewModel.ValidateCommand.Execute(null);
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                Assert.Contains(viewModel.Errors, error => error.Field == "SetVal");
                 viewModel.DisableAllCommand.Execute(null);
                 window.Close();
                 window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
