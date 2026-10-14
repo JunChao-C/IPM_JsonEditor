@@ -1,0 +1,16 @@
+<Application x:Class="TestConfigEditor.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:TestConfigEditor.Controls"
+             ShutdownMode="OnExplicitShutdown">
+    <Application.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <controls:InverseBooleanConverter x:Key="InverseBooleanConverter" />
+        <controls:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter" />
+        <Style TargetType="Button"><Setter Property="Padding" Value="14,6"/><Setter Property="Margin" Value="3"/><Setter Property="MinWidth" Value="76"/></Style>
+        <Style TargetType="DataGridCell"><Setter Property="Padding" Value="4"/></Style>
+        <Style TargetType="TextBox">
+            <Style.Triggers><Trigger Property="Validation.HasError" Value="True"><Setter Property="BorderBrush" Value="#D93025"/><Setter Property="BorderThickness" Value="2"/><Setter Property="ToolTip" Value="{Binding RelativeSource={RelativeSource Self}, Path=(Validation.Errors)[0].ErrorContent}"/></Trigger></Style.Triggers>
+        </Style>
+    </Application.Resources>
+</Application>

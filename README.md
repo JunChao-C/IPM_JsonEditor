@@ -1,0 +1,49 @@
+# 测试配置编辑器
+
+用于编辑 `D:\PrjFolder\Prj_Config` 下各测试项目的 `SequenceParamCFG.json`。应用采用 WPF、.NET 8 和 MVVM，支持配置校验、安全保存、未知字段保留、子测试项管理及撤销。
+
+## 环境要求
+
+- Windows 10/11 x64
+- 源码构建需要 .NET 8 SDK
+- `publish\win-x64` 中的发布版为 self-contained，运行时无需另行安装 .NET
+
+## 构建与测试
+
+```powershell
+dotnet build .\TestConfigEditor.sln -c Release
+dotnet test .\TestConfigEditor.sln -c Release
+```
+
+## 发布
+
+```powershell
+dotnet publish .\src\TestConfigEditor\TestConfigEditor.csproj `
+  -c Release -r win-x64 --self-contained true `
+  -o .\publish\win-x64
+```
+
+发布目录包含 `TestConfigEditor.exe`、运行依赖及 `配置说明.txt`。
+
+## 配置约定
+
+- 固定根目录：`D:\PrjFolder\Prj_Config`
+- 仅列出根目录的直接子文件夹，忽略 `FamilyCFG`（不区分大小写）
+- 数值字段 `SetVal`、`Low`、`High` 以字符串保存，校验时按普通十进制数解析
+- `CompType` 在界面显示中文，保存时写回约定的英文代码
+- 未知 JSON 字段不显示、不允许编辑，但保存时会置于已知字段之后重新写回
+- JSON 使用 UTF-8 和统一缩进，数组顺序不会自动调整
+
+## 操作说明
+
+- 工具栏：打开配置、重新加载、保存、校验配置
+- 快捷键：`Ctrl+S` 保存，`Ctrl+Z` 撤销
+- 顶层项目只读；右键可从已有子测试项模板新增子项
+- 子测试项右键可新增、复制或删除
+- 修改 `Comment` 时允许多行输入，保存时换行转换为空格，并保留其他空格
+- 有校验错误时底部错误面板自动显示；点击“定位”可跳转到对应项目和字段
+
+## 项目结构
+
+- `src/TestConfigEditor`：WPF 应用、Models、ViewModels、Services、Commands、Controls 和 Views
+- `tests/TestConfigEditor.Tests`：xUnit 自动化测试

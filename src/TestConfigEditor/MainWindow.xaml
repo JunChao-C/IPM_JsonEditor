@@ -1,0 +1,64 @@
+<Window x:Class="TestConfigEditor.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:services="clr-namespace:TestConfigEditor.Services" xmlns:vm="clr-namespace:TestConfigEditor.ViewModels"
+        Title="{Binding WindowTitle}" Width="1400" Height="900" MinWidth="1000" MinHeight="650" WindowStartupLocation="CenterScreen" ResizeMode="CanResize">
+    <Window.InputBindings><KeyBinding Key="S" Modifiers="Control" Command="{Binding SaveCommand}"/><KeyBinding Key="Z" Modifiers="Control" Command="{Binding UndoCommand}"/></Window.InputBindings>
+    <Window.Resources>
+        <ContextMenu x:Key="RootMenu" x:Shared="False"><MenuItem Header="新增子测试项" Command="{Binding PlacementTarget.DataContext.AddCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/></ContextMenu>
+        <ContextMenu x:Key="ChildMenu" x:Shared="False">
+            <MenuItem Header="新增子测试项" Command="{Binding PlacementTarget.DataContext.AddCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+            <MenuItem Header="复制子测试项" Command="{Binding PlacementTarget.DataContext.CopyCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+            <Separator/><MenuItem Header="删除子测试项" Command="{Binding PlacementTarget.DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+        </ContextMenu>
+        <Style x:Key="NodeTextStyle" TargetType="TextBlock"><Setter Property="ContextMenu" Value="{StaticResource ChildMenu}"/><Style.Triggers><DataTrigger Binding="{Binding IsRoot}" Value="True"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="ContextMenu" Value="{StaticResource RootMenu}"/></DataTrigger></Style.Triggers></Style>
+        <HierarchicalDataTemplate DataType="{x:Type vm:TreeNodeViewModel}" ItemsSource="{Binding Children}"><TextBlock Text="{Binding Header}" Style="{StaticResource NodeTextStyle}" Padding="3"/></HierarchicalDataTemplate>
+        <Style x:Key="SectionTitle" TargetType="TextBlock"><Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,12,0,8"/></Style>
+    </Window.Resources>
+    <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Border Background="#F3F5F7" BorderBrush="#D5D9DD" BorderThickness="0,0,0,1" Padding="8">
+            <DockPanel><StackPanel Orientation="Horizontal"><Button Content="打开配置" Command="{Binding OpenCommand}"/><Button Content="重新加载" Command="{Binding ReloadCommand}"/><Button Content="保存" Command="{Binding SaveCommand}"/><Button Content="校验配置" Command="{Binding ValidateCommand}"/></StackPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding LastSavedText}" VerticalAlignment="Center" Foreground="#555" Margin="12,0" HorizontalAlignment="Right"/>
+            </DockPanel>
+        </Border>
+        <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="260" MinWidth="180"/><ColumnDefinition Width="5"/><ColumnDefinition Width="*" MinWidth="520"/><ColumnDefinition Width="5"/><ColumnDefinition Width="250" MinWidth="150"/></Grid.ColumnDefinitions>
+            <Border BorderBrush="#DDD" BorderThickness="0,0,1,0" Padding="8"><DockPanel><TextBlock DockPanel.Dock="Top" Text="测试项目" FontSize="16" FontWeight="SemiBold" Margin="4,4,4,10"/><TreeView x:Name="ProjectTree" ItemsSource="{Binding TreeNodes}" SelectedItemChanged="ProjectTree_OnSelectedItemChanged"><TreeView.ItemContainerStyle><Style TargetType="TreeViewItem"><Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/><Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/></Style></TreeView.ItemContainerStyle></TreeView></DockPanel></Border>
+            <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="#E5E5E5"/>
+            <ScrollViewer x:Name="DetailScroller" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="{Binding SelectionPath}" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                    <TextBlock Text="请选择一个子测试项" Foreground="#777" FontSize="15" Visibility="{Binding HasSelection, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
+                    <StackPanel Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Enable" Style="{StaticResource SectionTitle}"/>
+                        <ItemsControl ItemsSource="{Binding EnableRows}"><ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{Binding ChannelName}" IsChecked="{Binding IsEnabled, Mode=TwoWay}" Margin="5,4"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                        <TextBlock Text="ParamCFG" Style="{StaticResource SectionTitle}"/>
+                        <DataGrid x:Name="ParameterGrid" ItemsSource="{Binding ParameterRows}" SelectedItem="{Binding SelectedParameter}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" HeadersVisibility="Column" MinHeight="100">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Name" Binding="{Binding Name}" IsReadOnly="True" Width="1.5*"/>
+                                <DataGridTextColumn Header="SetVal" Binding="{Binding SetVal, UpdateSourceTrigger=LostFocus, ValidatesOnDataErrors=True}" Width="*"/>
+                                <DataGridTextColumn Header="Low" Binding="{Binding Low, UpdateSourceTrigger=LostFocus, ValidatesOnDataErrors=True}" Width="*"/>
+                                <DataGridTextColumn Header="High" Binding="{Binding High, UpdateSourceTrigger=LostFocus, ValidatesOnDataErrors=True}" Width="*"/>
+                                <DataGridTextColumn Header="Unit" Binding="{Binding Unit, UpdateSourceTrigger=LostFocus, ValidatesOnDataErrors=True}" Width="*"/>
+                                <DataGridTemplateColumn Header="Comment" Width="2*"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Comment}" TextTrimming="CharacterEllipsis"/></DataTemplate></DataGridTemplateColumn.CellTemplate><DataGridTemplateColumn.CellEditingTemplate><DataTemplate><TextBox Text="{Binding Comment, UpdateSourceTrigger=LostFocus, ValidatesOnDataErrors=True}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="55"/></DataTemplate></DataGridTemplateColumn.CellEditingTemplate></DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="Limits" Style="{StaticResource SectionTitle}"/>
+                        <DataGrid x:Name="LimitGrid" ItemsSource="{Binding LimitRows}" SelectedItem="{Binding SelectedLimit}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" HeadersVisibility="Column" MinHeight="100">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Name" Binding="{Binding Name}" IsReadOnly="True" Width="1.5*"/>
+                                <DataGridComboBoxColumn Header="比较类型" SelectedValueBinding="{Binding CompType, UpdateSourceTrigger=PropertyChanged, ValidatesOnDataErrors=True}" SelectedValuePath="Code" DisplayMemberPath="DisplayName" ItemsSource="{x:Static services:CompTypeCatalog.Options}" Width="1.4*"/>
+                                <DataGridTextColumn Header="Low" Binding="{Binding Low, UpdateSourceTrigger=LostFocus, ValidatesOnDataErrors=True}" Width="*"/>
+                                <DataGridTextColumn Header="High" Binding="{Binding High, UpdateSourceTrigger=LostFocus, ValidatesOnDataErrors=True}" Width="*"/>
+                                <DataGridTextColumn Header="Unit" Binding="{Binding Unit, UpdateSourceTrigger=LostFocus, ValidatesOnDataErrors=True}" Width="*"/>
+                                <DataGridTemplateColumn Header="Comment" Width="2*"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Comment}" TextTrimming="CharacterEllipsis"/></DataTemplate></DataGridTemplateColumn.CellTemplate><DataGridTemplateColumn.CellEditingTemplate><DataTemplate><TextBox Text="{Binding Comment, UpdateSourceTrigger=LostFocus, ValidatesOnDataErrors=True}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="55"/></DataTemplate></DataGridTemplateColumn.CellEditingTemplate></DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+            <GridSplitter Grid.Column="3" Width="5" HorizontalAlignment="Stretch" Background="#E5E5E5"/>
+            <Border Grid.Column="4" BorderBrush="#DDD" BorderThickness="1,0,0,0" Padding="10"><DockPanel><TextBlock DockPanel.Dock="Top" Text="当前开启通道" FontSize="16" FontWeight="SemiBold" Margin="3,4,3,10"/><ListBox ItemsSource="{Binding ActiveChannels}" BorderThickness="0"/></DockPanel></Border>
+        </Grid>
+        <Expander Grid.Row="2" Header="配置错误" IsExpanded="{Binding HasErrors}" Visibility="{Binding HasErrors, Converter={StaticResource BoolToVisibility}}" Background="#FFF4F2" BorderBrush="#E6A29A" BorderThickness="1" MaxHeight="190">
+            <ListBox ItemsSource="{Binding Errors}"><ListBox.ItemTemplate><DataTemplate><DockPanel Margin="5"><Button DockPanel.Dock="Right" Content="定位" Command="{Binding DataContext.LocateErrorCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/><TextBlock><Run Text="{Binding Location}" FontWeight="SemiBold"/><Run Text="："/><Run Text="{Binding Message}"/></TextBlock></DockPanel></DataTemplate></ListBox.ItemTemplate></ListBox>
+        </Expander>
+        <StatusBar Grid.Row="3"><StatusBarItem Content="{Binding StatusText}"/><Separator/><StatusBarItem Content="{Binding CurrentPath}"/></StatusBar>
+    </Grid>
+</Window>

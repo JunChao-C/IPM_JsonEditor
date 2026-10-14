@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+.dotnet_cli/
+.nuget/
+publish/
+TestResults/
+*.user
+logs/
