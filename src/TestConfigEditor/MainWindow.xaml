@@ -56,7 +56,7 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Border Background="White" BorderBrush="#E2E7EE" BorderThickness="0,0,0,1" Padding="11,8">
             <DockPanel>
-                <StackPanel Orientation="Horizontal"><Button Content="打开配置" Command="{Binding OpenCommand}" Style="{StaticResource ToolbarButtonStyle}"/><Button Content="重新加载" Command="{Binding ReloadCommand}" Style="{StaticResource ToolbarButtonStyle}"/><Button Content="保存" Command="{Binding SaveCommand}" Style="{StaticResource PrimaryButtonStyle}"/><Button Content="校验配置" Command="{Binding ValidateCommand}" Style="{StaticResource ToolbarButtonStyle}"/></StackPanel>
+                <StackPanel Orientation="Horizontal"><Button Content="打开配置" Command="{Binding OpenCommand}" Style="{StaticResource ToolbarButtonStyle}"/><Button Content="重新加载" Command="{Binding ReloadCommand}" Style="{StaticResource ToolbarButtonStyle}"/><Button Content="保存" Command="{Binding SaveCommand}" Style="{StaticResource PrimaryButtonStyle}"/><Button Content="校验配置" Command="{Binding ValidateCommand}" Style="{StaticResource ToolbarButtonStyle}"/><Border Width="1" Height="24" Background="#E2E7EE" Margin="10,0" VerticalAlignment="Center"/><Button Content="全部开启" Command="{Binding EnableAllCommand}" Style="{StaticResource ToolbarButtonStyle}"/><Button Content="全部关闭" Command="{Binding DisableAllCommand}" Style="{StaticResource ToolbarButtonStyle}"/></StackPanel>
                 <TextBlock DockPanel.Dock="Right" Text="{Binding LastSavedText}" VerticalAlignment="Center" Foreground="#667085" Margin="12,0" HorizontalAlignment="Right"/>
             </DockPanel>
         </Border>
@@ -97,8 +97,7 @@
                     <StackPanel DockPanel.Dock="Top">
                         <TextBlock Text="全文件已启用子项" FontSize="15" FontWeight="SemiBold" Margin="6,4,6,2"/>
                         <TextBlock Text="{Binding EnabledSubItemCount, StringFormat=共 {0} 个子项}" Foreground="#98A2B3" FontSize="11" Margin="6,0,6,8"/>
-                        <Grid Margin="2,0,2,9"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><Button Content="全部开启" Command="{Binding EnableAllCommand}" Style="{StaticResource OutlineSmallButtonStyle}"/><Button Grid.Column="1" Content="全部关闭" Command="{Binding DisableAllCommand}" Style="{StaticResource OutlineSmallButtonStyle}"/></Grid>
-                        <Border Height="1" Background="#EDF0F4" Margin="2,0,2,6"/>
+                        <Border Height="1" Background="#EDF0F4" Margin="2,4,2,6"/>
                     </StackPanel>
                     <TreeView ItemsSource="{Binding EnabledTreeNodes}" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource ModernTreeItemStyle}"/>
                 </DockPanel>

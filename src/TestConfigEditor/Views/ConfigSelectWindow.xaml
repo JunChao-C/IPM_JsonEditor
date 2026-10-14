@@ -1,19 +1,55 @@
-<Window x:Class="TestConfigEditor.Views.ConfigSelectWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="选择测试项目配置" Width="760" Height="520" MinWidth="620" MinHeight="420" WindowStartupLocation="CenterScreen" ResizeMode="CanResize">
-    <Grid Margin="18"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <DockPanel Margin="0,0,0,14"><Button DockPanel.Dock="Right" Content="刷新" Command="{Binding RefreshCommand}"/><StackPanel><TextBlock Text="配置根目录" FontWeight="SemiBold"/><TextBlock Text="{Binding RootPath}" Foreground="#555" Margin="0,4,0,0"/></StackPanel></DockPanel>
-        <Grid Grid.Row="1" Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
-            <StackPanel><TextBlock Text="1. 选择项目" FontWeight="SemiBold" Margin="0,0,0,6"/><ComboBox ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="Name" MinHeight="32" Padding="6"/></StackPanel>
-            <TextBlock Grid.Column="1" Text="→" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,6"/>
-            <TextBlock Grid.Column="2" Text="2. 选择子项目录" FontWeight="SemiBold" Margin="0,0,0,6"/>
-        </Grid>
-        <ListBox Grid.Row="2" Grid.ColumnSpan="3" ItemsSource="{Binding SubDirectories}" SelectedItem="{Binding SelectedSubDirectory}" BorderBrush="#BBB">
-            <ListBox.ItemTemplate><DataTemplate><Grid Margin="8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Name}" FontSize="14"/><TextBlock Grid.Column="1" Text="{Binding ExistenceText}" Foreground="#666"/></Grid></DataTemplate></ListBox.ItemTemplate>
-        </ListBox>
-        <Border Grid.Row="3" Background="#F5F5F5" Padding="10" Margin="0,12,0,8"><StackPanel><TextBlock Text="{Binding SelectedPath}" TextWrapping="Wrap"/><TextBlock Text="{Binding ExistenceText}" Margin="0,4,0,0" FontWeight="SemiBold"/></StackPanel></Border>
-        <Grid Grid.Row="4"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <Button Content="直接选择 JSON 文件…" Command="{Binding SelectFileCommand}"/>
-            <StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="取消" IsCancel="True"/><Button Content="打开配置" Command="{Binding OpenCommand}" IsDefault="True"/></StackPanel>
-        </Grid>
+<Window x:Class="TestConfigEditor.Views.ConfigSelectWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="选择测试项目配置" Width="760" Height="520" MinWidth="640" MinHeight="440"
+        WindowStartupLocation="CenterScreen" ResizeMode="CanResize" Background="#F3F5F8"
+        FontFamily="Segoe UI" Foreground="#182230">
+    <Window.Resources>
+        <SolidColorBrush x:Key="AccentBrush" Color="#2478F2"/>
+        <Style x:Key="FlatButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#D0D7E2"/><Setter Property="Foreground" Value="#344054"/><Setter Property="Padding" Value="13,7"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="Root" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Root" Property="Background" Value="#EEF4FF"/><Setter TargetName="Root" Property="BorderBrush" Value="#84ADFF"/><Setter Property="Foreground" Value="#175CD3"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="Root" Property="Background" Value="#DCE9FF"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+        </Style>
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource FlatButtonStyle}">
+            <Setter Property="Background" Value="{StaticResource AccentBrush}"/><Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/><Setter Property="Foreground" Value="White"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Root" Property="Background" Value="#175CD3"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="Root" Property="Background" Value="#1849A9"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+        </Style>
+        <Style x:Key="ProjectComboStyle" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}"><Setter Property="MinHeight" Value="36"/></Style>
+        <Style x:Key="ModernListItemStyle" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,2"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="ItemRoot" Background="Transparent" CornerRadius="6" Padding="10,9"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ItemRoot" Property="Background" Value="#F1F5FB"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="ItemRoot" Property="Background" Value="#E3EEFF"/><Setter Property="Foreground" Value="#175CD3"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Border Background="White" BorderBrush="#E2E7EE" BorderThickness="0,0,0,1" Padding="16,11">
+            <DockPanel>
+                <StackPanel><TextBlock Text="选择测试项目配置" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="{Binding RootPath}" Foreground="#98A2B3" FontSize="11" Margin="0,3,0,0"/></StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button Content="直接选择 JSON 文件…" Command="{Binding SelectFileCommand}" Style="{StaticResource FlatButtonStyle}"/><Button Content="刷新" Command="{Binding RefreshCommand}" Style="{StaticResource FlatButtonStyle}"/></StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Row="1" Background="White" BorderBrush="#E2E7EE" BorderThickness="1" CornerRadius="9" Margin="16" Padding="18">
+            <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <StackPanel><TextBlock Text="1. 选择项目" FontWeight="SemiBold" Foreground="#475467" Margin="0,0,0,7"/><ComboBox ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="Name" Style="{StaticResource ProjectComboStyle}"/></StackPanel>
+                    <TextBlock Grid.Column="1" Text="→" FontSize="17" Foreground="#98A2B3" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8"/>
+                    <TextBlock Grid.Column="2" Text="2. 选择子项目录" FontWeight="SemiBold" Foreground="#475467" VerticalAlignment="Top" Margin="0,0,0,7"/>
+                </Grid>
+
+                <Border Grid.Row="1" BorderBrush="#E2E7EE" BorderThickness="1" CornerRadius="7" Margin="240,10,0,0" Padding="5">
+                    <ListBox ItemsSource="{Binding SubDirectories}" SelectedItem="{Binding SelectedSubDirectory}" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource ModernListItemStyle}">
+                        <ListBox.ItemTemplate><DataTemplate><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Name}" FontSize="14"/><Border Grid.Column="1" Background="#EEF2F6" CornerRadius="8" Padding="7,2"><TextBlock Text="{Binding ExistenceText}" Foreground="#667085" FontSize="10"/></Border></Grid></DataTemplate></ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+
+                <Border Grid.Row="2" Background="#F7F9FC" BorderBrush="#E7EBF0" BorderThickness="1" CornerRadius="7" Padding="11" Margin="0,12,0,8">
+                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="当前路径" FontWeight="SemiBold" Foreground="#667085" Margin="0,0,12,0"/><StackPanel Grid.Column="1"><TextBlock Text="{Binding SelectedPath}" TextWrapping="Wrap"/><TextBlock Text="{Binding ExistenceText}" Margin="0,4,0,0" Foreground="#667085" FontSize="11"/></StackPanel></Grid>
+                </Border>
+
+                <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right"><Button Content="取消" IsCancel="True" Style="{StaticResource FlatButtonStyle}"/><Button Content="打开配置" Command="{Binding OpenCommand}" IsDefault="True" Style="{StaticResource PrimaryButtonStyle}"/></StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </Window>
