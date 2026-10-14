@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using TestConfigEditor.Models;
 using TestConfigEditor.Services;
 using TestConfigEditor.ViewModels;
+using TestConfigEditor.Views;
 
 namespace TestConfigEditor.Tests;
 
@@ -30,6 +31,9 @@ public sealed class MainWindowRuntimeTests
                 Assert.Equal(1400, window.Width); Assert.Equal(900, window.Height);
                 AssertUnitColumnIsReadOnly(window, "ParameterGrid");
                 AssertUnitColumnIsReadOnly(window, "LimitGrid");
+                var addDialog = new SubItemDialog(new SubItemDialogViewModel([sub], sub));
+                Assert.Equal("新增子测试项", Assert.IsType<SubItemDialogViewModel>(addDialog.DataContext).Title);
+                Assert.True(Assert.IsType<ComboBox>(addDialog.FindName("TemplateComboBox")).IsEnabled);
                 window.Show();
                 window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                 Assert.True(window.IsVisible);
@@ -58,7 +62,7 @@ public sealed class MainWindowRuntimeTests
         public UnsavedChoice ConfirmUnsaved() => UnsavedChoice.Discard;
         public string? PickJsonFile(string? initialDirectory = null) => null;
         public Task<PickedConfig?> PickConfigAsync(string? currentPath = null) => Task.FromResult<PickedConfig?>(null);
-        public (SubTestItem Template, string Name)? RequestNewSubItem(IReadOnlyList<SubTestItem> templates, SubTestItem? initialTemplate, bool isCopy) => null;
+        public (SubTestItem Template, string Name)? RequestNewSubItem(IReadOnlyList<SubTestItem> templates, SubTestItem? initialTemplate) => null;
         public void ShowError(string title, string message) { }
         public void ShowInfo(string title, string message) { }
     }

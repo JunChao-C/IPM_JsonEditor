@@ -13,5 +13,5 @@ public interface IDialogService
     bool Confirm(string title, string message);
     UnsavedChoice ConfirmUnsaved();
     Task<PickedConfig?> PickConfigAsync(string? currentPath = null);
-    (SubTestItem Template, string Name)? RequestNewSubItem(IReadOnlyList<SubTestItem> templates, SubTestItem? initialTemplate, bool isCopy);
+    (SubTestItem Template, string Name)? RequestNewSubItem(IReadOnlyList<SubTestItem> templates, SubTestItem? initialTemplate);
 }

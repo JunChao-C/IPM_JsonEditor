@@ -6,14 +6,12 @@ namespace TestConfigEditor.Tests;
 
 public sealed class ContextMenuCommandTests
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void SubItemDialogViewModelCanBeCreatedForEveryMenuMode(bool isCopy)
+    [Fact]
+    public void SubItemDialogViewModelCanBeCreatedForAddMode()
     {
         var template = new SubTestItem { Name = "A" };
 
-        var viewModel = new SubItemDialogViewModel([template], isCopy ? template : null, isCopy);
+        var viewModel = new SubItemDialogViewModel([template], null);
 
         Assert.Same(template, viewModel.SelectedTemplate);
         Assert.False(viewModel.ConfirmCommand.CanExecute(null));
@@ -22,7 +20,7 @@ public sealed class ContextMenuCommandTests
     }
 
     [Fact]
-    public void AddCopyAndDeleteCommandsUpdateTheSelectedTopItem()
+    public void AddAndDeleteCommandsUpdateTheSelectedTopItem()
     {
         var dialogs = new FakeDialogs();
         var (viewModel, top) = CreateViewModel(dialogs);
@@ -31,12 +29,8 @@ public sealed class ContextMenuCommandTests
         viewModel.TreeNodes[0].AddCommand.Execute(null);
         Assert.Equal(["Original", "Added"], top.SubTestItems.Select(x => x.Name));
 
-        dialogs.NextName = "Copied";
-        viewModel.TreeNodes[0].Children[0].CopyCommand.Execute(null);
-        Assert.Equal(["Original", "Copied", "Added"], top.SubTestItems.Select(x => x.Name));
-
         viewModel.TreeNodes[0].Children[1].DeleteCommand.Execute(null);
-        Assert.Equal(["Original", "Added"], top.SubTestItems.Select(x => x.Name));
+        Assert.Equal(["Original"], top.SubTestItems.Select(x => x.Name));
     }
 
     private static (MainWindowViewModel ViewModel, TestItem Top) CreateViewModel(FakeDialogs dialogs)
@@ -60,7 +54,7 @@ public sealed class ContextMenuCommandTests
         public UnsavedChoice ConfirmUnsaved() => UnsavedChoice.Discard;
         public string? PickJsonFile(string? initialDirectory = null) => null;
         public Task<PickedConfig?> PickConfigAsync(string? currentPath = null) => Task.FromResult<PickedConfig?>(null);
-        public (SubTestItem Template, string Name)? RequestNewSubItem(IReadOnlyList<SubTestItem> templates, SubTestItem? initialTemplate, bool isCopy) =>
+        public (SubTestItem Template, string Name)? RequestNewSubItem(IReadOnlyList<SubTestItem> templates, SubTestItem? initialTemplate) =>
             (initialTemplate ?? templates[0], NextName);
         public void ShowError(string title, string message) { }
         public void ShowInfo(string title, string message) { }

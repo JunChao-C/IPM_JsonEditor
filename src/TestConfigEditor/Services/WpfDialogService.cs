@@ -30,9 +30,9 @@ public sealed class WpfDialogService(FileService files, JsonConfigService json) 
         vm.ConfigAccepted += (_, value) => { result = value; window.DialogResult = true; };
         vm.ErrorRaised += (_, message) => ShowError("配置加载失败", message); window.ShowDialog(); return Task.FromResult(result);
     }
-    public (SubTestItem Template, string Name)? RequestNewSubItem(IReadOnlyList<SubTestItem> templates, SubTestItem? initialTemplate, bool isCopy)
+    public (SubTestItem Template, string Name)? RequestNewSubItem(IReadOnlyList<SubTestItem> templates, SubTestItem? initialTemplate)
     {
-        var vm = new SubItemDialogViewModel(templates, initialTemplate, isCopy); var window = new SubItemDialog(vm); if (CurrentOwner() is { } owner) window.Owner = owner;
+        var vm = new SubItemDialogViewModel(templates, initialTemplate); var window = new SubItemDialog(vm); if (CurrentOwner() is { } owner) window.Owner = owner;
         return window.ShowDialog() == true && vm.SelectedTemplate is not null ? (vm.SelectedTemplate, vm.Name) : null;
     }
     private static Window? CurrentOwner() => Application.Current?.Windows.OfType<Window>().FirstOrDefault(x => x.IsActive);

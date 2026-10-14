@@ -100,25 +100,13 @@ public sealed class MainWindowViewModel : ViewModelBase
     internal void AddSubItem(TestItem top, SubTestItem? initial)
     {
         if (top.SubTestItems.Count == 0) return;
-        var result = _dialogs.RequestNewSubItem(top.SubTestItems, initial, false);
+        var result = _dialogs.RequestNewSubItem(top.SubTestItems, initial);
         if (result is null || !ValidateNewName(top, result.Value.Name)) return;
         var created = result.Value.Template.DeepClone(result.Value.Name.Trim());
         var index = top.SubTestItems.IndexOf(result.Value.Template) + 1;
         Change(
             () => { top.SubTestItems.Insert(index, created); RebuildTree(created); },
             () => { top.SubTestItems.Remove(created); RebuildTree(initial); },
-            () => { });
-    }
-
-    internal void CopySubItem(TestItem top, SubTestItem source)
-    {
-        var result = _dialogs.RequestNewSubItem(top.SubTestItems, source, true);
-        if (result is null || !ValidateNewName(top, result.Value.Name)) return;
-        var created = source.DeepClone(result.Value.Name.Trim());
-        var index = top.SubTestItems.IndexOf(source) + 1;
-        Change(
-            () => { top.SubTestItems.Insert(index, created); RebuildTree(created); },
-            () => { top.SubTestItems.Remove(created); RebuildTree(source); },
             () => { });
     }
 
@@ -329,7 +317,6 @@ public sealed class TreeNodeViewModel : ViewModelBase
     {
         TestItem = top; SubItem = sub;
         AddCommand = new RelayCommand(_ => owner.AddSubItem(top, sub), _ => top.SubTestItems.Count > 0);
-        CopyCommand = new RelayCommand(_ => { if (sub is not null) owner.CopySubItem(top, sub); }, _ => sub is not null);
         DeleteCommand = new RelayCommand(_ => { if (sub is not null) owner.DeleteSubItem(top, sub); }, _ => sub is not null);
     }
     public static TreeNodeViewModel CreateRoot(MainWindowViewModel owner, TestItem top) => new(owner, top, null);
@@ -342,7 +329,6 @@ public sealed class TreeNodeViewModel : ViewModelBase
     public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
     public ObservableCollection<TreeNodeViewModel> Children { get; } = [];
     public RelayCommand AddCommand { get; }
-    public RelayCommand CopyCommand { get; }
     public RelayCommand DeleteCommand { get; }
 }
 

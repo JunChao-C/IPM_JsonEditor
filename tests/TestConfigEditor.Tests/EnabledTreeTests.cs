@@ -59,7 +59,7 @@ public sealed class EnabledTreeTests
         public UnsavedChoice ConfirmUnsaved() => UnsavedChoice.Discard;
         public string? PickJsonFile(string? initialDirectory = null) => null;
         public Task<PickedConfig?> PickConfigAsync(string? currentPath = null) => Task.FromResult<PickedConfig?>(null);
-        public (SubTestItem Template, string Name)? RequestNewSubItem(IReadOnlyList<SubTestItem> templates, SubTestItem? initialTemplate, bool isCopy) => null;
+        public (SubTestItem Template, string Name)? RequestNewSubItem(IReadOnlyList<SubTestItem> templates, SubTestItem? initialTemplate) => null;
         public void ShowError(string title, string message) { }
         public void ShowInfo(string title, string message) { }
     }
