@@ -52,3 +52,16 @@ dotnet publish .\src\TestConfigEditor\TestConfigEditor.csproj `
 
 - `src/TestConfigEditor`：WPF 应用、Models、ViewModels、Services、Commands、Controls 和 Views
 - `tests/TestConfigEditor.Tests`：xUnit 自动化测试
+
+## 配套文档
+
+- `output/pdf/使用操作说明.pdf`：面向配置维护人员的完整操作手册
+- `output/pdf/软件维护规范.pdf`：当前架构、数据、校验、测试与维护约束
+- `output/pdf/安装包制作与发布教程.pdf`：自包含发布、Inno Setup、签名和目标机验收流程
+- `docs/*.md`：上述文档的可编辑源稿
+
+安装 Python 和 ReportLab 后，可运行以下命令重新生成 PDF：
+
+```powershell
+python .\tools\build_documentation_pdfs.py
+```
