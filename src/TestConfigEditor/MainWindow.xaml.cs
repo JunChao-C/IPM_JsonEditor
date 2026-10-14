@@ -7,7 +7,7 @@ using TestConfigEditor.ViewModels;
 namespace TestConfigEditor;
 public partial class MainWindow : Window
 {
-    private readonly MainWindowViewModel _viewModel; private bool _allowClose;
+    private readonly MainWindowViewModel _viewModel; private bool _allowClose; private bool _closePromptActive;
     public MainWindow(MainWindowViewModel viewModel)
     {
         InitializeComponent(); _viewModel = viewModel; DataContext = viewModel;
@@ -18,8 +18,20 @@ public partial class MainWindow : Window
     private void ProjectTree_OnSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e) { if (e.NewValue is TreeNodeViewModel node) _viewModel.SelectedNode = node; }
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (_allowClose) return; e.Cancel = true;
-        if (await _viewModel.CanCloseAsync()) { _allowClose = true; Close(); }
+        if (_allowClose || !_viewModel.IsDirty) return;
+        e.Cancel = true;
+        if (_closePromptActive) return;
+        _closePromptActive = true;
+        try
+        {
+            if (!await _viewModel.CanCloseAsync()) return;
+            _allowClose = true;
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (IsLoaded && IsVisible && !Dispatcher.HasShutdownStarted) Close();
+            });
+        }
+        finally { _closePromptActive = false; }
     }
     private void OnErrorNavigationRequested(object? sender, TestConfigEditor.Models.ValidationError error)
     {

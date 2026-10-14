@@ -32,6 +32,8 @@ public sealed class MainWindowViewModel : ViewModelBase
         ValidateCommand = new RelayCommand(_ => ValidateAll());
         UndoCommand = new RelayCommand(_ => Undo(), _ => _undo.CanUndo);
         LocateErrorCommand = new RelayCommand(x => { if (x is ValidationError error) Locate(error); });
+        EnableAllCommand = new RelayCommand(_ => SetAllEnableStates(true), _ => AllEnableItems().Any(x => !x.IsEnabled));
+        DisableAllCommand = new RelayCommand(_ => SetAllEnableStates(false), _ => AllEnableItems().Any(x => x.IsEnabled));
         _undo.StateChanged += (_, _) => UndoCommand.RaiseCanExecuteChanged();
         RebuildTree();
         SetErrors(_validation.Validate(_config));
@@ -41,7 +43,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ObservableCollection<EnableRowViewModel> EnableRows { get; } = [];
     public ObservableCollection<ParamRowViewModel> ParameterRows { get; } = [];
     public ObservableCollection<LimitRowViewModel> LimitRows { get; } = [];
-    public ObservableCollection<string> ActiveChannels { get; } = [];
+    public ObservableCollection<EnabledTreeNodeViewModel> EnabledTreeNodes { get; } = [];
     public ObservableCollection<ValidationError> Errors { get; } = [];
     public IReadOnlyList<CompTypeOption> CompTypeOptions => CompTypeCatalog.Options;
 
@@ -62,6 +64,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     public string WindowTitle => $"测试配置编辑器 - {System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(CurrentPath))}{(IsDirty ? " *" : string.Empty)}";
     public bool HasSelection => SelectedNode?.SubItem is not null;
     public bool HasErrors => Errors.Count > 0;
+    public int EnabledSubItemCount => _config.TestItems.Sum(top => top.SubTestItems.Count(sub => sub.Enable.Any(x => x.IsEnabled)));
     public bool IsDirty { get => _isDirty; private set { if (Set(ref _isDirty, value)) OnPropertyChanged(nameof(WindowTitle)); } }
     public DateTime? LastSavedAt { get => _lastSavedAt; private set { if (Set(ref _lastSavedAt, value)) OnPropertyChanged(nameof(LastSavedText)); } }
     public string LastSavedText => LastSavedAt is null ? "尚未保存" : $"最近保存：{LastSavedAt:yyyy-MM-dd HH:mm:ss}";
@@ -73,6 +76,8 @@ public sealed class MainWindowViewModel : ViewModelBase
     public RelayCommand ValidateCommand { get; }
     public RelayCommand UndoCommand { get; }
     public RelayCommand LocateErrorCommand { get; }
+    public RelayCommand EnableAllCommand { get; }
+    public RelayCommand DisableAllCommand { get; }
     public event EventHandler<ValidationError>? ErrorNavigationRequested;
     public event EventHandler? SelectionChanged;
 
@@ -198,36 +203,91 @@ public sealed class MainWindowViewModel : ViewModelBase
             foreach (var sub in top.SubTestItems) root.Children.Add(TreeNodeViewModel.CreateChild(this, top, sub));
             TreeNodes.Add(root);
         }
+        RefreshEnabledTree();
         SelectedNode = select is null ? TreeNodes.SelectMany(x => x.Children).FirstOrDefault() ?? TreeNodes.FirstOrDefault()
             : TreeNodes.SelectMany(x => x.Children).FirstOrDefault(x => ReferenceEquals(x.SubItem, select));
     }
 
     private void SelectNode(TreeNodeViewModel? node)
     {
-        EnableRows.Clear(); ParameterRows.Clear(); LimitRows.Clear(); ActiveChannels.Clear();
+        EnableRows.Clear(); ParameterRows.Clear(); LimitRows.Clear();
         var sub = node?.SubItem;
         if (sub is not null)
         {
-            foreach (var item in sub.Enable) EnableRows.Add(new(this, item, RefreshActiveChannels));
+            foreach (var item in sub.Enable) EnableRows.Add(new(this, item, NotifyEnableStatesChanged));
             foreach (var item in sub.Parameters) ParameterRows.Add(new(this, item));
             foreach (var item in sub.Limits) LimitRows.Add(new(this, item));
-            RefreshActiveChannels();
         }
+        UpdateEnabledTreeSelection();
         OnPropertyChanged(nameof(SelectionPath)); OnPropertyChanged(nameof(HasSelection)); SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void RefreshActiveChannels()
+    private IEnumerable<EnableItem> AllEnableItems() =>
+        _config.TestItems.SelectMany(x => x.SubTestItems).SelectMany(x => x.Enable);
+
+    private void SetAllEnableStates(bool enabled)
     {
-        ActiveChannels.Clear();
-        if (SelectedNode?.SubItem is { } sub)
-            foreach (var channel in sub.Enable.Where(x => x.IsEnabled).Select(x => x.ChannelName).Where(x => !string.IsNullOrWhiteSpace(x))) ActiveChannels.Add(channel!);
+        var snapshot = AllEnableItems().Select(x => (Item: x, OldValue: x.IsEnabled)).ToArray();
+        if (!snapshot.Any(x => x.OldValue != enabled)) return;
+        Change(
+            () => { foreach (var entry in snapshot) entry.Item.IsEnabled = enabled; NotifyEnableStatesChanged(); },
+            () => { foreach (var entry in snapshot) entry.Item.IsEnabled = entry.OldValue; NotifyEnableStatesChanged(); },
+            () => { });
+    }
+
+    private void NotifyEnableStatesChanged()
+    {
+        foreach (var row in EnableRows) row.Refresh();
+        RefreshEnabledTree();
+        EnableAllCommand.RaiseCanExecuteChanged();
+        DisableAllCommand.RaiseCanExecuteChanged();
+    }
+
+    private void RefreshEnabledTree()
+    {
+        var expanded = FlattenEnabledNodes(EnabledTreeNodes).ToDictionary(x => x.Key, x => x.IsExpanded, StringComparer.Ordinal);
+        EnabledTreeNodes.Clear();
+        for (var ti = 0; ti < _config.TestItems.Count; ti++)
+        {
+            var top = _config.TestItems[ti];
+            var topNode = new EnabledTreeNodeViewModel($"top:{ti}", top.TopTestItem ?? "(未命名)", expanded.GetValueOrDefault($"top:{ti}", true));
+            for (var si = 0; si < top.SubTestItems.Count; si++)
+            {
+                var sub = top.SubTestItems[si];
+                var enabledChannels = sub.Enable.Select((item, index) => (item, index)).Where(x => x.item.IsEnabled).ToArray();
+                if (enabledChannels.Length == 0) continue;
+                var subKey = $"sub:{ti}:{si}";
+                var subNode = new EnabledTreeNodeViewModel(subKey, sub.Name ?? "(未命名)", expanded.GetValueOrDefault(subKey, false), sub);
+                foreach (var (channel, index) in enabledChannels)
+                    subNode.Children.Add(new EnabledTreeNodeViewModel($"channel:{ti}:{si}:{index}", channel.ChannelName ?? "(未命名通道)", false));
+                topNode.Children.Add(subNode);
+            }
+            if (topNode.Children.Count > 0) EnabledTreeNodes.Add(topNode);
+        }
+        OnPropertyChanged(nameof(EnabledSubItemCount));
+        UpdateEnabledTreeSelection();
+    }
+
+    private static IEnumerable<EnabledTreeNodeViewModel> FlattenEnabledNodes(IEnumerable<EnabledTreeNodeViewModel> roots)
+    {
+        foreach (var node in roots)
+        {
+            yield return node;
+            foreach (var child in FlattenEnabledNodes(node.Children)) yield return child;
+        }
+    }
+
+    private void UpdateEnabledTreeSelection()
+    {
+        var selectedSub = SelectedNode?.SubItem;
+        foreach (var node in FlattenEnabledNodes(EnabledTreeNodes)) node.IsSelected = ReferenceEquals(node.SubItem, selectedSub);
     }
 
     private void Undo()
     {
         if (!_undo.Undo()) return;
         IsDirty = _undo.Count > 0; StatusText = IsDirty ? "已撤销一步" : "已撤销全部未保存修改";
-        RefreshActiveChannels(); ValidateAll();
+        NotifyEnableStatesChanged(); ValidateAll();
     }
 
     private void SetErrors(IEnumerable<ValidationError> errors)
@@ -246,6 +306,20 @@ public sealed class MainWindowViewModel : ViewModelBase
         if (error.Section == "Limits" && error.RowIndex >= 0 && error.RowIndex < LimitRows.Count) SelectedLimit = LimitRows[error.RowIndex];
         ErrorNavigationRequested?.Invoke(this, error);
     }
+}
+
+public sealed class EnabledTreeNodeViewModel : ViewModelBase
+{
+    private bool _isExpanded;
+    private bool _isSelected;
+    public EnabledTreeNodeViewModel(string key, string header, bool isExpanded, SubTestItem? subItem = null)
+    { Key = key; Header = header; _isExpanded = isExpanded; SubItem = subItem; }
+    public string Key { get; }
+    public string Header { get; }
+    public SubTestItem? SubItem { get; }
+    public bool IsExpanded { get => _isExpanded; set => Set(ref _isExpanded, value); }
+    public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
+    public ObservableCollection<EnabledTreeNodeViewModel> Children { get; } = [];
 }
 
 public sealed class TreeNodeViewModel : ViewModelBase
@@ -294,6 +368,7 @@ public sealed class EnableRowViewModel(MainWindowViewModel owner, EnableItem mod
         set { if (model.IsEnabled != value) { var old = model.IsEnabled; Owner.Change(() => model.IsEnabled = value, () => model.IsEnabled = old, () => { OnPropertyChanged(); changed(); }); } }
     }
     public override string this[string columnName] => columnName == nameof(IsEnabled) && !model.BooleanTypeValid ? "必须是布尔值" : string.Empty;
+    public void Refresh() => OnPropertyChanged(nameof(IsEnabled));
 }
 
 public sealed class ParamRowViewModel(MainWindowViewModel owner, ParamCfgItem model) : EditableRowViewModel(owner)

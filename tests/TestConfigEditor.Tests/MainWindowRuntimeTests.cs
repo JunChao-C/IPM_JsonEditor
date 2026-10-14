@@ -23,12 +23,17 @@ public sealed class MainWindowRuntimeTests
                 sub.Enable.Add(new EnableItem { ChannelName = "Channel", IsEnabled = true });
                 top.SubTestItems.Add(sub); config.TestItems.Add(top);
                 var validation = new ValidationService();
-                var window = new MainWindow(new MainWindowViewModel("C:\\Temp\\SequenceParamCFG.json", config,
-                    new JsonConfigService(validation), validation, new FileService(), new UndoService(), new FakeDialogs()));
+                var viewModel = new MainWindowViewModel("C:\\Temp\\SequenceParamCFG.json", config,
+                    new JsonConfigService(validation), validation, new FileService(), new UndoService(), new FakeDialogs());
+                var window = new MainWindow(viewModel);
                 Assert.Equal(1400, window.Width); Assert.Equal(900, window.Height);
                 window.Show();
                 window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                 Assert.True(window.IsVisible);
+                viewModel.DisableAllCommand.Execute(null);
+                window.Close();
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                Assert.False(window.IsVisible);
                 app.Shutdown();
             }
             catch (Exception ex) { failure = ex; }
