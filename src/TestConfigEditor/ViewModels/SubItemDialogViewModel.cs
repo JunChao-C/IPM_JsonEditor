@@ -6,7 +6,7 @@ public sealed class SubItemDialogViewModel : ViewModelBase
     private SubTestItem? _selectedTemplate; private string _name = string.Empty;
     public SubItemDialogViewModel(IReadOnlyList<SubTestItem> templates, SubTestItem? initial, bool isCopy)
     {
-        Templates = templates; IsCopy = isCopy; SelectedTemplate = initial ?? templates.FirstOrDefault();
+        Templates = templates; IsCopy = isCopy; _selectedTemplate = initial ?? templates.FirstOrDefault();
         ConfirmCommand = new RelayCommand(_ => Accepted?.Invoke(this, EventArgs.Empty), _ => SelectedTemplate is not null && !string.IsNullOrWhiteSpace(Name));
         CancelCommand = new RelayCommand(_ => Cancelled?.Invoke(this, EventArgs.Empty));
     }

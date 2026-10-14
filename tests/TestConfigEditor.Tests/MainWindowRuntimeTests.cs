@@ -1,4 +1,5 @@
 using System.Threading;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using TestConfigEditor.Models;
 using TestConfigEditor.Services;
@@ -27,6 +28,8 @@ public sealed class MainWindowRuntimeTests
                     new JsonConfigService(validation), validation, new FileService(), new UndoService(), new FakeDialogs());
                 var window = new MainWindow(viewModel);
                 Assert.Equal(1400, window.Width); Assert.Equal(900, window.Height);
+                AssertUnitColumnIsReadOnly(window, "ParameterGrid");
+                AssertUnitColumnIsReadOnly(window, "LimitGrid");
                 window.Show();
                 window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                 Assert.True(window.IsVisible);
@@ -40,6 +43,13 @@ public sealed class MainWindowRuntimeTests
         });
         thread.SetApartmentState(ApartmentState.STA); thread.Start(); thread.Join();
         if (failure is not null) throw failure;
+    }
+
+    private static void AssertUnitColumnIsReadOnly(MainWindow window, string gridName)
+    {
+        var grid = Assert.IsType<DataGrid>(window.FindName(gridName));
+        var unitColumn = Assert.Single(grid.Columns, column => Equals(column.Header, "Unit"));
+        Assert.True(unitColumn.IsReadOnly);
     }
 
     private sealed class FakeDialogs : IDialogService
