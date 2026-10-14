@@ -8,7 +8,7 @@ namespace TestConfigEditor.ViewModels;
 public sealed class ProjectDirectoryItem
 {
     public ProjectDirectoryItem(string path, bool exists) { Path = path; ConfigExists = exists; }
-    public string Name => System.IO.Path.GetFileName(Path);
+    public string Name => System.IO.Path.GetRelativePath(FileService.ProjectRoot, Path);
     public string Path { get; }
     public bool ConfigExists { get; }
     public string ExistenceText => ConfigExists ? "已找到 SequenceParamCFG.json" : "未找到 SequenceParamCFG.json";

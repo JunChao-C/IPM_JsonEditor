@@ -1,7 +1,7 @@
 测试配置编辑器使用说明
 
-1. 程序固定读取 D:\PrjFolder\Prj_Config 下的直接子文件夹，并排除 FamilyCFG。
-2. 每个项目文件夹应包含 SequenceParamCFG.json。
+1. 程序固定读取 D:\PrjFolder\Prj_Config 下的项目目录，再列出各项目目录中的直接子文件夹，并排除 FamilyCFG。
+2. 每个子项文件夹应包含 SequenceParamCFG.json；界面以“项目目录\子项目录”显示。
 3. SetVal、Low、High 必须是普通十进制数字字符串，例如 "12"、"12.50"、"-5"；不支持科学计数法。
 4. 保存前程序会执行完整校验，并通过临时文件安全替换原配置。
 5. Ctrl+S 保存，Ctrl+Z 撤销。保存成功后撤销历史会清空。

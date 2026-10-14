@@ -1,6 +1,6 @@
 # 测试配置编辑器
 
-用于编辑 `D:\PrjFolder\Prj_Config` 下各测试项目的 `SequenceParamCFG.json`。应用采用 WPF、.NET 8 和 MVVM，支持配置校验、安全保存、未知字段保留、子测试项管理及撤销。
+用于编辑 `D:\PrjFolder\Prj_Config` 下各项目子项目录中的 `SequenceParamCFG.json`。应用采用 WPF、.NET 8 和 MVVM，支持配置校验、安全保存、未知字段保留、子测试项管理及撤销。
 
 ## 环境要求
 
@@ -28,7 +28,8 @@ dotnet publish .\src\TestConfigEditor\TestConfigEditor.csproj `
 ## 配置约定
 
 - 固定根目录：`D:\PrjFolder\Prj_Config`
-- 仅列出根目录的直接子文件夹，忽略 `FamilyCFG`（不区分大小写）
+- 根目录的第一层文件夹是项目目录，项目目录的直接子文件夹是可选配置子项
+- 配置列表以 `项目目录\子项目录` 显示，并忽略每个项目下的 `FamilyCFG`（不区分大小写）
 - 数值字段 `SetVal`、`Low`、`High` 以字符串保存，校验时按普通十进制数解析
 - `CompType` 在界面显示中文，保存时写回约定的英文代码
 - 未知 JSON 字段不显示、不允许编辑，但保存时会置于已知字段之后重新写回

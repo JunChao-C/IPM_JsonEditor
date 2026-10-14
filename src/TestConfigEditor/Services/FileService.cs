@@ -13,10 +13,18 @@ public sealed class FileService
 
     public IReadOnlyList<string> GetProjectDirectories()
     {
-        if (!Directory.Exists(ProjectRoot)) return [];
-        return Directory.EnumerateDirectories(ProjectRoot)
-            .Where(x => !string.Equals(Path.GetFileName(x), "FamilyCFG", StringComparison.OrdinalIgnoreCase))
-            .OrderBy(Path.GetFileName, NaturalStringComparer.Instance).ToArray();
+        return GetConfigurationDirectories(ProjectRoot);
+    }
+
+    public IReadOnlyList<string> GetConfigurationDirectories(string root)
+    {
+        if (!Directory.Exists(root)) return [];
+        return Directory.EnumerateDirectories(root)
+            .OrderBy(Path.GetFileName, NaturalStringComparer.Instance)
+            .SelectMany(projectDirectory => Directory.EnumerateDirectories(projectDirectory)
+                .Where(x => !string.Equals(Path.GetFileName(x), "FamilyCFG", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(Path.GetFileName, NaturalStringComparer.Instance))
+            .ToArray();
     }
 
     public async Task SafeSaveAsync(string path, TestConfig config, JsonConfigService json, CancellationToken cancellationToken = default)
