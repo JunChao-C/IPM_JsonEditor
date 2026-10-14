@@ -29,7 +29,8 @@ dotnet publish .\src\TestConfigEditor\TestConfigEditor.csproj `
 
 - 固定根目录：`D:\PrjFolder\Prj_Config`
 - 根目录的第一层文件夹是项目目录，项目目录的直接子文件夹是可选配置子项
-- 配置列表以 `项目目录\子项目录` 显示，并忽略每个项目下的 `FamilyCFG`（不区分大小写）
+- 选择窗口先选择项目目录，再列出该项目的直接子项目录，并忽略 `FamilyCFG`（不区分大小写）
+- 也可通过“直接选择 JSON 文件”打开固定根目录以外的配置文件
 - 数值字段 `SetVal`、`Low`、`High` 以字符串保存，校验时按普通十进制数解析
 - `CompType` 在界面显示中文，保存时写回约定的英文代码
 - 未知 JSON 字段不显示、不允许编辑，但保存时会置于已知字段之后重新写回
@@ -37,6 +38,7 @@ dotnet publish .\src\TestConfigEditor\TestConfigEditor.csproj `
 
 ## 操作说明
 
+- 配置选择：先选择项目，再选择子项目录；也可直接浏览并选择 JSON 文件
 - 工具栏：打开配置、重新加载、保存、校验配置
 - 快捷键：`Ctrl+S` 保存，`Ctrl+Z` 撤销
 - 顶层项目只读；右键可从已有子测试项模板新增子项

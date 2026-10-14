@@ -12,8 +12,13 @@ public sealed class UiContractTests
     [Fact]
     public void ConfigWindowDeclaresRequiredSize()
     {
-        var root = XDocument.Load(SourcePath("src", "TestConfigEditor", "Views", "ConfigSelectWindow.xaml")).Root!;
-        Assert.Equal("700", root.Attribute("Width")?.Value); Assert.Equal("500", root.Attribute("Height")?.Value);
+        var path = SourcePath("src", "TestConfigEditor", "Views", "ConfigSelectWindow.xaml");
+        var root = XDocument.Load(path).Root!;
+        Assert.Equal("760", root.Attribute("Width")?.Value); Assert.Equal("520", root.Attribute("Height")?.Value);
+        var text = File.ReadAllText(path);
+        Assert.Contains("ItemsSource=\"{Binding Projects}\"", text);
+        Assert.Contains("ItemsSource=\"{Binding SubDirectories}\"", text);
+        Assert.Contains("直接选择 JSON 文件", text);
     }
     private static string SourcePath(params string[] parts)
     {

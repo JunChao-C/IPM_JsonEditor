@@ -28,6 +28,19 @@ public sealed class JsonConfigServiceTests
     }
 
     [Fact]
+    public async Task LoadsAvailableConfigurationsFromConfiguredRoot()
+    {
+        if (!Directory.Exists(FileService.ProjectRoot)) return;
+        var files = new FileService();
+        foreach (var directory in files.GetProjectDirectories().Where(files.ConfigExists))
+        {
+            var path = files.ConfigPath(directory);
+            var result = await Service.LoadAsync(path);
+            Assert.True(result.Success, $"{path}: {string.Join(" | ", result.Errors.Select(x => x.Message))}");
+        }
+    }
+
+    [Fact]
     public async Task EmptyTestItemsIsFatal()
     {
         using var file = new TestFile("{\"TestItemCFG\":[]}"); var result = await Service.LoadAsync(file.Path);

@@ -9,6 +9,7 @@ public interface IDialogService
 {
     void ShowError(string title, string message);
     void ShowInfo(string title, string message);
+    string? PickJsonFile(string? initialDirectory = null);
     bool Confirm(string title, string message);
     UnsavedChoice ConfirmUnsaved();
     Task<PickedConfig?> PickConfigAsync(string? currentPath = null);

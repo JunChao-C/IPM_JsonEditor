@@ -16,15 +16,25 @@ public sealed class FileService
         return GetConfigurationDirectories(ProjectRoot);
     }
 
-    public IReadOnlyList<string> GetConfigurationDirectories(string root)
+    public IReadOnlyList<string> GetProjectRoots(string root = ProjectRoot)
     {
         if (!Directory.Exists(root)) return [];
         return Directory.EnumerateDirectories(root)
-            .OrderBy(Path.GetFileName, NaturalStringComparer.Instance)
-            .SelectMany(projectDirectory => Directory.EnumerateDirectories(projectDirectory)
-                .Where(x => !string.Equals(Path.GetFileName(x), "FamilyCFG", StringComparison.OrdinalIgnoreCase))
-                .OrderBy(Path.GetFileName, NaturalStringComparer.Instance))
-            .ToArray();
+            .OrderBy(Path.GetFileName, NaturalStringComparer.Instance).ToArray();
+    }
+
+    public IReadOnlyList<string> GetChildDirectories(string projectDirectory)
+    {
+        if (!Directory.Exists(projectDirectory)) return [];
+        return Directory.EnumerateDirectories(projectDirectory)
+            .Where(x => !string.Equals(Path.GetFileName(x), "FamilyCFG", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(Path.GetFileName, NaturalStringComparer.Instance).ToArray();
+    }
+
+    public IReadOnlyList<string> GetConfigurationDirectories(string root)
+    {
+        if (!Directory.Exists(root)) return [];
+        return GetProjectRoots(root).SelectMany(GetChildDirectories).ToArray();
     }
 
     public async Task SafeSaveAsync(string path, TestConfig config, JsonConfigService json, CancellationToken cancellationToken = default)

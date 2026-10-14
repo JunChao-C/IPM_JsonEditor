@@ -5,41 +5,56 @@ using TestConfigEditor.Services;
 
 namespace TestConfigEditor.ViewModels;
 
-public sealed class ProjectDirectoryItem
+public class DirectoryChoice
 {
-    public ProjectDirectoryItem(string path, bool exists) { Path = path; ConfigExists = exists; }
-    public string Name => System.IO.Path.GetRelativePath(FileService.ProjectRoot, Path);
+    public DirectoryChoice(string path) => Path = path;
+    public string Name => System.IO.Path.GetFileName(Path);
     public string Path { get; }
+}
+
+public sealed class SubDirectoryChoice : DirectoryChoice
+{
+    public SubDirectoryChoice(string path, bool configExists) : base(path) => ConfigExists = configExists;
     public bool ConfigExists { get; }
-    public string ExistenceText => ConfigExists ? "已找到 SequenceParamCFG.json" : "未找到 SequenceParamCFG.json";
+    public string ExistenceText => ConfigExists ? "已找到配置文件" : "缺少配置文件";
 }
 
 public sealed class ConfigSelectViewModel : ViewModelBase
 {
     private readonly FileService _files;
     private readonly JsonConfigService _json;
-    private ProjectDirectoryItem? _selected;
-    private bool _busy;
+    private readonly IDialogService _dialogs;
     private readonly string? _currentOpenPath;
+    private DirectoryChoice? _selectedProject;
+    private SubDirectoryChoice? _selectedSubDirectory;
+    private bool _busy;
 
-    public ConfigSelectViewModel(FileService files, JsonConfigService json, string? currentOpenPath = null)
+    public ConfigSelectViewModel(FileService files, JsonConfigService json, IDialogService dialogs, string? currentOpenPath = null)
     {
-        _files = files; _json = json; _currentOpenPath = currentOpenPath;
-        OpenCommand = new AsyncRelayCommand(OpenAsync, () => SelectedItem is not null && !_busy);
+        _files = files; _json = json; _dialogs = dialogs; _currentOpenPath = currentOpenPath;
+        OpenCommand = new AsyncRelayCommand(OpenSelectedAsync, () => SelectedSubDirectory is not null && !_busy);
+        SelectFileCommand = new AsyncRelayCommand(OpenSelectedFileAsync, () => !_busy);
         RefreshCommand = new RelayCommand(_ => Refresh());
         Refresh();
     }
 
-    public ObservableCollection<ProjectDirectoryItem> Directories { get; } = [];
-    public ProjectDirectoryItem? SelectedItem
+    public ObservableCollection<DirectoryChoice> Projects { get; } = [];
+    public ObservableCollection<SubDirectoryChoice> SubDirectories { get; } = [];
+    public DirectoryChoice? SelectedProject
     {
-        get => _selected;
-        set { if (Set(ref _selected, value)) { OnPropertyChanged(nameof(SelectedPath)); OnPropertyChanged(nameof(ExistenceText)); OpenCommand.RaiseCanExecuteChanged(); } }
+        get => _selectedProject;
+        set { if (Set(ref _selectedProject, value)) LoadSubDirectories(); }
     }
-    public string SelectedPath => SelectedItem?.Path ?? string.Empty;
-    public string ExistenceText => SelectedItem?.ExistenceText ?? "请选择项目文件夹";
+    public SubDirectoryChoice? SelectedSubDirectory
+    {
+        get => _selectedSubDirectory;
+        set { if (Set(ref _selectedSubDirectory, value)) { NotifySelection(); OpenCommand.RaiseCanExecuteChanged(); } }
+    }
+    public string SelectedPath => SelectedSubDirectory?.Path ?? string.Empty;
+    public string ExistenceText => SelectedSubDirectory is null ? "请选择子项目录" : SelectedSubDirectory.ConfigExists ? "已找到 SequenceParamCFG.json" : "未找到 SequenceParamCFG.json";
     public string RootPath => FileService.ProjectRoot;
     public AsyncRelayCommand OpenCommand { get; }
+    public AsyncRelayCommand SelectFileCommand { get; }
     public RelayCommand RefreshCommand { get; }
     public event EventHandler<PickedConfig>? ConfigAccepted;
     public event EventHandler<string>? ErrorRaised;
@@ -47,30 +62,50 @@ public sealed class ConfigSelectViewModel : ViewModelBase
     public void SelectPath(string? configPath)
     {
         if (string.IsNullOrWhiteSpace(configPath)) return;
-        var directory = System.IO.Path.GetDirectoryName(configPath);
-        SelectedItem = Directories.FirstOrDefault(x => string.Equals(x.Path, directory, StringComparison.OrdinalIgnoreCase));
+        var subPath = System.IO.Path.GetDirectoryName(configPath);
+        var projectPath = subPath is null ? null : Directory.GetParent(subPath)?.FullName;
+        SelectedProject = Projects.FirstOrDefault(x => string.Equals(x.Path, projectPath, StringComparison.OrdinalIgnoreCase));
+        SelectedSubDirectory = SubDirectories.FirstOrDefault(x => string.Equals(x.Path, subPath, StringComparison.OrdinalIgnoreCase));
     }
 
     private void Refresh()
     {
-        Directories.Clear();
-        foreach (var path in _files.GetProjectDirectories()) Directories.Add(new(path, _files.ConfigExists(path)));
-        if (Directories.Count == 0 && !Directory.Exists(FileService.ProjectRoot)) ErrorRaised?.Invoke(this, $"根目录不存在：{FileService.ProjectRoot}");
+        var previousProject = SelectedProject?.Path;
+        Projects.Clear();
+        foreach (var path in _files.GetProjectRoots()) Projects.Add(new(path));
+        SelectedProject = Projects.FirstOrDefault(x => string.Equals(x.Path, previousProject, StringComparison.OrdinalIgnoreCase)) ?? Projects.FirstOrDefault();
+        if (Projects.Count == 0 && !Directory.Exists(FileService.ProjectRoot)) ErrorRaised?.Invoke(this, $"根目录不存在：{FileService.ProjectRoot}");
     }
 
-    private async Task OpenAsync()
+    private void LoadSubDirectories()
     {
-        if (SelectedItem is null) return;
-        if (!SelectedItem.ConfigExists) { ErrorRaised?.Invoke(this, "未找到 SequenceParamCFG.json"); return; }
-        _busy = true; OpenCommand.RaiseCanExecuteChanged();
+        SubDirectories.Clear();
+        if (SelectedProject is not null)
+            foreach (var path in _files.GetChildDirectories(SelectedProject.Path)) SubDirectories.Add(new(path, _files.ConfigExists(path)));
+        SelectedSubDirectory = SubDirectories.FirstOrDefault();
+        NotifySelection(); OpenCommand.RaiseCanExecuteChanged();
+    }
+
+    private async Task OpenSelectedAsync()
+    {
+        if (SelectedSubDirectory is null) return;
+        if (!SelectedSubDirectory.ConfigExists) { ErrorRaised?.Invoke(this, "未找到 SequenceParamCFG.json"); return; }
+        await LoadPathAsync(_files.ConfigPath(SelectedSubDirectory.Path));
+    }
+
+    private async Task OpenSelectedFileAsync()
+    {
+        var path = _dialogs.PickJsonFile(System.IO.Path.GetDirectoryName(_currentOpenPath) ?? FileService.ProjectRoot);
+        if (!string.IsNullOrWhiteSpace(path)) await LoadPathAsync(path);
+    }
+
+    private async Task LoadPathAsync(string path)
+    {
+        if (!string.IsNullOrWhiteSpace(_currentOpenPath) && string.Equals(_files.NormalizePath(path), _files.NormalizePath(_currentOpenPath), StringComparison.OrdinalIgnoreCase))
+        { ConfigAccepted?.Invoke(this, new PickedConfig(path, null, true)); return; }
+        _busy = true; OpenCommand.RaiseCanExecuteChanged(); SelectFileCommand.RaiseCanExecuteChanged();
         try
         {
-            var path = _files.ConfigPath(SelectedItem.Path);
-            if (!string.IsNullOrWhiteSpace(_currentOpenPath) && string.Equals(_files.NormalizePath(path), _files.NormalizePath(_currentOpenPath), StringComparison.OrdinalIgnoreCase))
-            {
-                ConfigAccepted?.Invoke(this, new PickedConfig(path, null, true));
-                return;
-            }
             var result = await _json.LoadAsync(path);
             if (!result.Success)
             {
@@ -79,6 +114,8 @@ public sealed class ConfigSelectViewModel : ViewModelBase
             }
             ConfigAccepted?.Invoke(this, new PickedConfig(path, result.Config!));
         }
-        finally { _busy = false; OpenCommand.RaiseCanExecuteChanged(); }
+        finally { _busy = false; OpenCommand.RaiseCanExecuteChanged(); SelectFileCommand.RaiseCanExecuteChanged(); }
     }
+
+    private void NotifySelection() { OnPropertyChanged(nameof(SelectedPath)); OnPropertyChanged(nameof(ExistenceText)); }
 }

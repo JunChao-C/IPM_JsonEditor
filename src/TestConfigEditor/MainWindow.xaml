@@ -56,7 +56,7 @@
             <GridSplitter Grid.Column="3" Width="5" HorizontalAlignment="Stretch" Background="#E5E5E5"/>
             <Border Grid.Column="4" BorderBrush="#DDD" BorderThickness="1,0,0,0" Padding="10"><DockPanel><TextBlock DockPanel.Dock="Top" Text="当前开启通道" FontSize="16" FontWeight="SemiBold" Margin="3,4,3,10"/><ListBox ItemsSource="{Binding ActiveChannels}" BorderThickness="0"/></DockPanel></Border>
         </Grid>
-        <Expander Grid.Row="2" Header="配置错误" IsExpanded="{Binding HasErrors}" Visibility="{Binding HasErrors, Converter={StaticResource BoolToVisibility}}" Background="#FFF4F2" BorderBrush="#E6A29A" BorderThickness="1" MaxHeight="190">
+        <Expander Grid.Row="2" Header="配置错误" IsExpanded="{Binding HasErrors, Mode=OneWay}" Visibility="{Binding HasErrors, Converter={StaticResource BoolToVisibility}}" Background="#FFF4F2" BorderBrush="#E6A29A" BorderThickness="1" MaxHeight="190">
             <ListBox ItemsSource="{Binding Errors}"><ListBox.ItemTemplate><DataTemplate><DockPanel Margin="5"><Button DockPanel.Dock="Right" Content="定位" Command="{Binding DataContext.LocateErrorCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/><TextBlock><Run Text="{Binding Location}" FontWeight="SemiBold"/><Run Text="："/><Run Text="{Binding Message}"/></TextBlock></DockPanel></DataTemplate></ListBox.ItemTemplate></ListBox>
         </Expander>
         <StatusBar Grid.Row="3"><StatusBarItem Content="{Binding StatusText}"/><Separator/><StatusBarItem Content="{Binding CurrentPath}"/></StatusBar>
