@@ -23,9 +23,10 @@ from reportlab.platypus import (
 from reportlab.platypus.tableofcontents import TableOfContents
 
 
-ROOT = Path(__file__).resolve().parents[1]
-DOCS_DIR = ROOT / "docs"
-OUTPUT_DIR = ROOT / "output" / "pdf"
+PROGRAM_ROOT = Path(__file__).resolve().parents[1]
+REPOSITORY_ROOT = PROGRAM_ROOT.parent
+DOCS_DIR = PROGRAM_ROOT / "docs"
+OUTPUT_DIR = REPOSITORY_ROOT / "output" / "pdf"
 
 BLUE = colors.HexColor("#2478F2")
 DARK_BLUE = colors.HexColor("#163A63")

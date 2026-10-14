@@ -19,24 +19,6 @@ public sealed class JsonConfigServiceTests
     }
 
     [Fact]
-    public async Task LoadsProvidedDebugConfiguration()
-    {
-        var root = AppContext.BaseDirectory;
-        string? path = null;
-        while (path is null)
-        {
-            path = new[]
-            {
-                System.IO.Path.Combine(root, "Userfile_In", "SequenceParamCFG.json"),
-                System.IO.Path.Combine(root, "SequenceParamCFG.json")
-            }.FirstOrDefault(File.Exists);
-            if (path is null) root = Directory.GetParent(root)?.FullName ?? throw new DirectoryNotFoundException();
-        }
-        var result = await Service.LoadAsync(path);
-        Assert.True(result.Success); Assert.Equal(3, result.Config!.TestItems.Count);
-    }
-
-    [Fact]
     public async Task LoadsAvailableConfigurationsFromConfiguredRoot()
     {
         if (!Directory.Exists(FileService.ProjectRoot)) return;

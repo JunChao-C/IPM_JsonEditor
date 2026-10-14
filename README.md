@@ -6,11 +6,12 @@
 
 - Windows 10/11 x64
 - 源码构建需要 .NET 8 SDK
-- `publish\win-x64` 中的发布版为 self-contained，运行时无需另行安装 .NET
+- `Programe\publish\win-x64` 中的发布版为 self-contained，运行时无需另行安装 .NET
 
 ## 构建与测试
 
 ```powershell
+Set-Location .\Programe
 dotnet build .\TestConfigEditor.sln -c Release
 dotnet test .\TestConfigEditor.sln -c Release
 ```
@@ -18,6 +19,7 @@ dotnet test .\TestConfigEditor.sln -c Release
 ## 发布
 
 ```powershell
+Set-Location .\Programe
 dotnet publish .\src\TestConfigEditor\TestConfigEditor.csproj `
   -c Release -r win-x64 --self-contained true `
   -o .\publish\win-x64
@@ -50,18 +52,22 @@ dotnet publish .\src\TestConfigEditor\TestConfigEditor.csproj `
 
 ## 项目结构
 
-- `src/TestConfigEditor`：WPF 应用、Models、ViewModels、Services、Commands、Controls 和 Views
-- `tests/TestConfigEditor.Tests`：xUnit 自动化测试
+- `Programe/src/TestConfigEditor`：WPF 应用、Models、ViewModels、Services、Commands、Controls 和 Views
+- `Programe/tests/TestConfigEditor.Tests`：xUnit 自动化测试
+- `Programe/installer/TestConfigEditor.iss`：Inno Setup 安装包脚本
+- `Programe/docs`：可编辑维护文档
+- `Programe/tools`：文档生成等维护工具
+- `Userfile_In`：本地调试输入（已从 Git 排除）
+- `output`：本地生成文档（已从 Git 排除）
 
 ## 配套文档
 
-- `output/pdf/使用操作说明.pdf`：面向配置维护人员的完整操作手册
-- `output/pdf/软件维护规范.pdf`：当前架构、数据、校验、测试与维护约束
-- `output/pdf/安装包制作与发布教程.pdf`：自包含发布、Inno Setup、签名和目标机验收流程
-- `docs/*.md`：上述文档的可编辑源稿
+- `Programe/docs/*.md`：上述文档的可编辑源稿
+
+PDF 由源稿生成到本地 `output/pdf`，该目录不会提交到 Git。
 
 安装 Python 和 ReportLab 后，可运行以下命令重新生成 PDF：
 
 ```powershell
-python .\tools\build_documentation_pdfs.py
+python .\Programe\tools\build_documentation_pdfs.py
 ```

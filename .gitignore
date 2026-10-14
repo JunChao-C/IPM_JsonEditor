@@ -4,6 +4,9 @@ obj/
 .dotnet_cli/
 .nuget/
 publish/
+release/
+Userfile_In/
+output/
 TestResults/
 tmp/
 *.user
