@@ -97,38 +97,6 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     internal string? NumericError(FlexibleText value) => _validation.ValidateNumeric(value);
 
-    internal void AddSubItem(TestItem top, SubTestItem? initial)
-    {
-        if (top.SubTestItems.Count == 0) return;
-        var result = _dialogs.RequestNewSubItem(top.SubTestItems, initial);
-        if (result is null || !ValidateNewName(top, result.Value.Name)) return;
-        var created = result.Value.Template.DeepClone(result.Value.Name.Trim());
-        var index = top.SubTestItems.IndexOf(result.Value.Template) + 1;
-        Change(
-            () => { top.SubTestItems.Insert(index, created); RebuildTree(created); },
-            () => { top.SubTestItems.Remove(created); RebuildTree(initial); },
-            () => { });
-    }
-
-    internal void DeleteSubItem(TestItem top, SubTestItem source)
-    {
-        if (!_dialogs.Confirm("确认删除", $"确定删除子测试项“{source.Name}”吗？")) return;
-        var index = top.SubTestItems.IndexOf(source);
-        Change(
-            () => { top.SubTestItems.Remove(source); RebuildTree(top.SubTestItems.ElementAtOrDefault(Math.Min(index, top.SubTestItems.Count - 1))); },
-            () => { top.SubTestItems.Insert(index, source); RebuildTree(source); },
-            () => { });
-    }
-
-    private bool ValidateNewName(TestItem top, string name)
-    {
-        var trimmed = name.Trim();
-        if (trimmed.Length == 0) { _dialogs.ShowError("名称无效", "子测试项名称不能为空或纯空白。"); return false; }
-        if (top.SubTestItems.Any(x => string.Equals(x.Name?.Trim(), trimmed, StringComparison.OrdinalIgnoreCase)))
-        { _dialogs.ShowError("名称重复", $"同一顶层项目中已存在“{trimmed}”。"); return false; }
-        return true;
-    }
-
     private async Task<bool> SaveAsync()
     {
         var errors = ValidateAll();
@@ -187,8 +155,8 @@ public sealed class MainWindowViewModel : ViewModelBase
         TreeNodes.Clear();
         foreach (var top in _config.TestItems)
         {
-            var root = TreeNodeViewModel.CreateRoot(this, top);
-            foreach (var sub in top.SubTestItems) root.Children.Add(TreeNodeViewModel.CreateChild(this, top, sub));
+            var root = TreeNodeViewModel.CreateRoot(top);
+            foreach (var sub in top.SubTestItems) root.Children.Add(TreeNodeViewModel.CreateChild(top, sub));
             TreeNodes.Add(root);
         }
         RefreshEnabledTree();
@@ -313,14 +281,12 @@ public sealed class EnabledTreeNodeViewModel : ViewModelBase
 public sealed class TreeNodeViewModel : ViewModelBase
 {
     private bool _isExpanded = true; private bool _isSelected;
-    private TreeNodeViewModel(MainWindowViewModel owner, TestItem top, SubTestItem? sub)
+    private TreeNodeViewModel(TestItem top, SubTestItem? sub)
     {
         TestItem = top; SubItem = sub;
-        AddCommand = new RelayCommand(_ => owner.AddSubItem(top, sub), _ => top.SubTestItems.Count > 0);
-        DeleteCommand = new RelayCommand(_ => { if (sub is not null) owner.DeleteSubItem(top, sub); }, _ => sub is not null);
     }
-    public static TreeNodeViewModel CreateRoot(MainWindowViewModel owner, TestItem top) => new(owner, top, null);
-    public static TreeNodeViewModel CreateChild(MainWindowViewModel owner, TestItem top, SubTestItem sub) => new(owner, top, sub);
+    public static TreeNodeViewModel CreateRoot(TestItem top) => new(top, null);
+    public static TreeNodeViewModel CreateChild(TestItem top, SubTestItem sub) => new(top, sub);
     public TestItem TestItem { get; }
     public SubTestItem? SubItem { get; }
     public string Header => SubItem?.Name ?? TestItem.TopTestItem ?? "(未命名)";
@@ -328,8 +294,6 @@ public sealed class TreeNodeViewModel : ViewModelBase
     public bool IsExpanded { get => _isExpanded; set => Set(ref _isExpanded, value); }
     public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
     public ObservableCollection<TreeNodeViewModel> Children { get; } = [];
-    public RelayCommand AddCommand { get; }
-    public RelayCommand DeleteCommand { get; }
 }
 
 public abstract class EditableRowViewModel(MainWindowViewModel owner) : ViewModelBase, IDataErrorInfo

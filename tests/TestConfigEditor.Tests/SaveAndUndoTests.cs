@@ -21,15 +21,6 @@ public sealed class SaveAndUndoTests
     }
 
     [Fact]
-    public void UndoCoversAddCopyAndDeleteSubItems()
-    {
-        var undo = new UndoService(); var top = new TestItem(); var source = new SubTestItem { Name = "A" }; top.SubTestItems.Add(source);
-        var added = source.DeepClone("B"); undo.Execute(new DelegateUndoAction(() => top.SubTestItems.Add(added), () => top.SubTestItems.Remove(added))); Assert.Equal(2, top.SubTestItems.Count); undo.Undo(); Assert.Single(top.SubTestItems);
-        var copied = source.DeepClone("Copy"); undo.Execute(new DelegateUndoAction(() => top.SubTestItems.Insert(1, copied), () => top.SubTestItems.Remove(copied))); undo.Undo(); Assert.Single(top.SubTestItems);
-        undo.Execute(new DelegateUndoAction(() => top.SubTestItems.Remove(source), () => top.SubTestItems.Insert(0, source))); Assert.Empty(top.SubTestItems); undo.Undo(); Assert.Same(source, top.SubTestItems[0]);
-    }
-
-    [Fact]
     public void ClearDropsUndoHistoryAfterSuccessfulSavePoint()
     {
         var undo = new UndoService(); undo.Execute(new DelegateUndoAction(() => { }, () => { })); undo.Clear(); Assert.False(undo.CanUndo); Assert.Equal(0, undo.Count);

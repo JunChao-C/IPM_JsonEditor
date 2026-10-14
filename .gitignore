@@ -8,3 +8,5 @@ TestResults/
 tmp/
 *.user
 logs/
+__pycache__/
+*.pyc

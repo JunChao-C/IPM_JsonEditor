@@ -8,6 +8,7 @@ public sealed class UiContractTests
         var path = SourcePath("src", "TestConfigEditor", "MainWindow.xaml"); var doc = XDocument.Load(path); var root = doc.Root!;
         Assert.Equal("1400", root.Attribute("Width")?.Value); Assert.Equal("900", root.Attribute("Height")?.Value);
         var text = File.ReadAllText(path); Assert.Contains("打开配置", text); Assert.Contains("重新加载", text); Assert.Contains("校验配置", text); Assert.Contains("全文件已启用子项", text); Assert.Contains("全部开启", text); Assert.Contains("全部关闭", text); Assert.Equal(1, CountOccurrences(text, "EnableAllCommand")); Assert.Equal(1, CountOccurrences(text, "DisableAllCommand")); Assert.Contains("Key=\"S\" Modifiers=\"Control\"", text); Assert.Contains("Key=\"Z\" Modifiers=\"Control\"", text);
+        Assert.DoesNotContain("ContextMenu", text);
     }
     [Fact]
     public void ConfigWindowDeclaresRequiredSize()

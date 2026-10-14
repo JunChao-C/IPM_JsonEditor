@@ -1,6 +1,6 @@
 # 测试配置编辑器
 
-用于编辑 `D:\PrjFolder\Prj_Config` 下各项目子项目录中的 `SequenceParamCFG.json`。应用采用 WPF、.NET 8 和 MVVM，支持配置校验、安全保存、未知字段保留、子测试项管理及撤销。
+用于编辑 `D:\PrjFolder\Prj_Config` 下各项目子项目录中的 `SequenceParamCFG.json`。应用采用 WPF、.NET 8 和 MVVM，支持配置校验、安全保存、未知字段保留及撤销。
 
 ## 环境要求
 
@@ -32,6 +32,7 @@ dotnet publish .\src\TestConfigEditor\TestConfigEditor.csproj `
 - 选择窗口先选择项目目录，再列出该项目的直接子项目录，并忽略 `FamilyCFG`（不区分大小写）
 - 也可通过“直接选择 JSON 文件”打开固定根目录以外的配置文件
 - 数值字段 `SetVal`、`Low`、`High` 以字符串保存，校验时按普通十进制数解析
+- 每条 ParamCFG 必须满足 `Low ≤ SetVal ≤ High`
 - `CompType` 在界面显示中文，保存时写回约定的英文代码
 - 未知 JSON 字段不显示、不允许编辑，但保存时会置于已知字段之后重新写回
 - JSON 使用 UTF-8 和统一缩进，数组顺序不会自动调整
@@ -41,8 +42,7 @@ dotnet publish .\src\TestConfigEditor\TestConfigEditor.csproj `
 - 配置选择：先选择项目，再选择子项目录；也可直接浏览并选择 JSON 文件
 - 工具栏：打开配置、重新加载、保存、校验配置
 - 快捷键：`Ctrl+S` 保存，`Ctrl+Z` 撤销
-- 顶层项目只读；右键可从已有子测试项模板新增子项
-- 子测试项右键可基于模板新增，或删除现有子项
+- 顶层项目及子测试项结构只读，不支持新增、删除或重命名
 - 右侧按“顶层项目 → 已启用子测试项 → Enable 通道”显示整个文件的启用状态；通道默认折叠在子测试项下
 - 顶部工具栏的“全部开启”和“全部关闭”作用于当前文件内所有 Enable 通道，并可通过 `Ctrl+Z` 整体撤销
 - 修改 `Comment` 时允许多行输入，保存时换行转换为空格，并保留其他空格

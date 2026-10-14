@@ -34,6 +34,51 @@ public sealed class ValidationServiceTests
         first.Enable.Add(new EnableItem { ChannelName = "C" }); Assert.Contains(_service.Validate(config), x => x.Field == "ChannelName" && x.Message.Contains("重复"));
     }
 
+    [Theory]
+    [InlineData("1.5", "1.5", "1.5")]
+    [InlineData("2", "1", "3")]
+    [InlineData("-2", "-3", "-1")]
+    public void AcceptsParamSetValInsideInclusiveRange(string setVal, string low, string high)
+    {
+        var errors = _service.Validate(ConfigWithParam(setVal, low, high));
+
+        Assert.DoesNotContain(errors, x => x.Section == "ParamCFG");
+    }
+
+    [Theory]
+    [InlineData("2.5", "1.5", "1.5")]
+    [InlineData("0", "1", "2")]
+    public void RejectsParamSetValOutsideRange(string setVal, string low, string high)
+    {
+        var errors = _service.Validate(ConfigWithParam(setVal, low, high));
+
+        Assert.Contains(errors, x => x.Field == "SetVal" && x.Message.Contains("Low ≤ SetVal ≤ High"));
+    }
+
+    [Fact]
+    public void RejectsParamHighBelowLow()
+    {
+        var errors = _service.Validate(ConfigWithParam("2", "3", "1"));
+
+        Assert.Contains(errors, x => x.Field == "High" && x.Message == "High 不能小于 Low");
+    }
+
+    private static TestConfig ConfigWithParam(string setVal, string low, string high)
+    {
+        var config = new TestConfig();
+        var top = new TestItem { TopTestItem = "Top" };
+        var sub = MinimalSub("Sub");
+        sub.Parameters.Add(new ParamCfgItem
+        {
+            Name = new FlexibleText("Param"), SetVal = new FlexibleText(setVal),
+            Low = new FlexibleText(low), High = new FlexibleText(high),
+            Unit = new FlexibleText("V"), Comment = new FlexibleText(string.Empty)
+        });
+        top.SubTestItems.Add(sub);
+        config.TestItems.Add(top);
+        return config;
+    }
+
     private static SubTestItem MinimalSub(string name)
     {
         var item = new SubTestItem { Name = name }; item.Enable.Add(new EnableItem { ChannelName = "Channel" }); return item;

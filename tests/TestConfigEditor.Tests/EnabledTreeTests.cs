@@ -55,11 +55,9 @@ public sealed class EnabledTreeTests
 
     private sealed class FakeDialogs : IDialogService
     {
-        public bool Confirm(string title, string message) => true;
         public UnsavedChoice ConfirmUnsaved() => UnsavedChoice.Discard;
         public string? PickJsonFile(string? initialDirectory = null) => null;
         public Task<PickedConfig?> PickConfigAsync(string? currentPath = null) => Task.FromResult<PickedConfig?>(null);
-        public (SubTestItem Template, string Name)? RequestNewSubItem(IReadOnlyList<SubTestItem> templates, SubTestItem? initialTemplate) => null;
         public void ShowError(string title, string message) { }
         public void ShowInfo(string title, string message) { }
     }

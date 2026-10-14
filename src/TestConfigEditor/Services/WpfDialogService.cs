@@ -1,5 +1,4 @@
 using System.Windows;
-using TestConfigEditor.Models;
 using TestConfigEditor.ViewModels;
 using TestConfigEditor.Views;
 using Microsoft.Win32;
@@ -8,7 +7,6 @@ public sealed class WpfDialogService(FileService files, JsonConfigService json) 
 {
     public void ShowError(string title, string message) => MessageBox.Show(CurrentOwner(), message, title, MessageBoxButton.OK, MessageBoxImage.Error);
     public void ShowInfo(string title, string message) => MessageBox.Show(CurrentOwner(), message, title, MessageBoxButton.OK, MessageBoxImage.Information);
-    public bool Confirm(string title, string message) => MessageBox.Show(CurrentOwner(), message, title, MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK;
     public string? PickJsonFile(string? initialDirectory = null)
     {
         var dialog = new OpenFileDialog
@@ -29,11 +27,6 @@ public sealed class WpfDialogService(FileService files, JsonConfigService json) 
         vm.SelectPath(currentPath); PickedConfig? result = null;
         vm.ConfigAccepted += (_, value) => { result = value; window.DialogResult = true; };
         vm.ErrorRaised += (_, message) => ShowError("配置加载失败", message); window.ShowDialog(); return Task.FromResult(result);
-    }
-    public (SubTestItem Template, string Name)? RequestNewSubItem(IReadOnlyList<SubTestItem> templates, SubTestItem? initialTemplate)
-    {
-        var vm = new SubItemDialogViewModel(templates, initialTemplate); var window = new SubItemDialog(vm); if (CurrentOwner() is { } owner) window.Owner = owner;
-        return window.ShowDialog() == true && vm.SelectedTemplate is not null ? (vm.SelectedTemplate, vm.Name) : null;
     }
     private static Window? CurrentOwner() => Application.Current?.Windows.OfType<Window>().FirstOrDefault(x => x.IsActive);
 }

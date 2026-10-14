@@ -85,9 +85,19 @@ public sealed partial class ValidationService
     private void ValidateParam(ParamCfgItem item, int ti, int si, int row, List<ValidationError> errors)
     {
         ValidateOptionalString(item.Name, "Name", "ParamCFG", ti, si, row, errors);
-        ValidateNumber(item.SetVal, "SetVal", "ParamCFG", ti, si, row, errors);
-        ValidateNumber(item.Low, "Low", "ParamCFG", ti, si, row, errors);
-        ValidateNumber(item.High, "High", "ParamCFG", ti, si, row, errors);
+        var setValValid = ValidateNumber(item.SetVal, "SetVal", "ParamCFG", ti, si, row, errors);
+        var lowValid = ValidateNumber(item.Low, "Low", "ParamCFG", ti, si, row, errors);
+        var highValid = ValidateNumber(item.High, "High", "ParamCFG", ti, si, row, errors);
+        if (setValValid && lowValid && highValid)
+        {
+            var setVal = ParseNumeric(item.SetVal);
+            var low = ParseNumeric(item.Low);
+            var high = ParseNumeric(item.High);
+            if (low > high)
+                errors.Add(new("High 不能小于 Low", ti, si, "ParamCFG", row, "High"));
+            else if (setVal < low || setVal > high)
+                errors.Add(new("SetVal 必须满足 Low ≤ SetVal ≤ High", ti, si, "ParamCFG", row, "SetVal"));
+        }
         ValidateOptionalString(item.Unit, "Unit", "ParamCFG", ti, si, row, errors);
         ValidateOptionalString(item.Comment, "Comment", "ParamCFG", ti, si, row, errors);
     }
@@ -103,11 +113,16 @@ public sealed partial class ValidationService
         ValidateOptionalString(item.Comment, "Comment", "Limits", ti, si, row, errors);
     }
 
-    private void ValidateNumber(FlexibleText value, string field, string section, int ti, int si, int row, List<ValidationError> errors)
+    private bool ValidateNumber(FlexibleText value, string field, string section, int ti, int si, int row, List<ValidationError> errors)
     {
         var message = ValidateNumeric(value);
-        if (message is not null) errors.Add(new($"{field}：{message}", ti, si, section, row, field));
+        if (message is null) return true;
+        errors.Add(new($"{field}：{message}", ti, si, section, row, field));
+        return false;
     }
+
+    private static decimal ParseNumeric(FlexibleText value) => decimal.Parse(value.Value!,
+        NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
 
     private static void ValidateOptionalString(FlexibleText value, string field, string section, int ti, int si, int row, List<ValidationError> errors)
     {
