@@ -77,8 +77,22 @@ public sealed partial class ValidationService
                     errors.Add(new("Enable 状态必须是布尔值", ti, si, "Enable", ei, "IsEnabled"));
             }
 
+            ValidateRowNameUniqueness(sub.Parameters.Select(x => x.Name), "ParamCFG", ti, si, errors);
+            ValidateRowNameUniqueness(sub.Limits.Select(x => x.Name), "Limits", ti, si, errors);
             for (var pi = 0; pi < sub.Parameters.Count; pi++) ValidateParam(sub.Parameters[pi], ti, si, pi, errors);
             for (var li = 0; li < sub.Limits.Count; li++) ValidateLimit(sub.Limits[li], ti, si, li, errors);
+        }
+    }
+
+    private static void ValidateRowNameUniqueness(IEnumerable<FlexibleText> names, string section, int ti, int si, List<ValidationError> errors)
+    {
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var row = 0;
+        foreach (var name in names)
+        {
+            if (name.HasValidJsonType && !string.IsNullOrWhiteSpace(name.Value) && !used.Add(name.Value.Trim()))
+                errors.Add(new($"{section} 名称重复：{name.Value}", ti, si, section, row, "Name"));
+            row++;
         }
     }
 

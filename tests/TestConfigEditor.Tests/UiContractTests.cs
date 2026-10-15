@@ -8,9 +8,21 @@ public sealed class UiContractTests
         var path = SourcePath("src", "TestConfigEditor", "MainWindow.xaml"); var doc = XDocument.Load(path); var root = doc.Root!;
         Assert.Equal("1400", root.Attribute("Width")?.Value); Assert.Equal("900", root.Attribute("Height")?.Value);
         var text = File.ReadAllText(path); Assert.Contains("打开配置", text); Assert.Contains("重新加载", text); Assert.Contains("校验配置", text); Assert.Contains("全文件已启用子项", text); Assert.Contains("全部开启", text); Assert.Contains("全部关闭", text); Assert.Equal(1, CountOccurrences(text, "EnableAllCommand")); Assert.Equal(1, CountOccurrences(text, "DisableAllCommand")); Assert.Contains("Key=\"S\" Modifiers=\"Control\"", text); Assert.Contains("Key=\"Z\" Modifiers=\"Control\"", text);
-        Assert.DoesNotContain("ContextMenu", text);
+        Assert.Contains("Key=\"F2\" Modifiers=\"Control\"", text);
+        Assert.Contains("OpenEditModeCommand", text);
+        Assert.Contains("新增主项", text);
+        Assert.Contains("新增子项", text);
+        Assert.Contains("新增 Enable 通道", text);
+        Assert.Contains("TreeView.ContextMenu", text);
+        Assert.Contains("DataGrid.ContextMenu", text);
+        Assert.Contains("ContextMenuService.IsEnabled=\"{Binding IsFullEditEnabled}\"", text);
+        Assert.DoesNotContain("<Button Content=\"新增", text);
+        Assert.DoesNotContain("<Button Content=\"删除", text);
         Assert.Contains("Text=\"{Binding Location, Mode=OneWay}\"", text);
         Assert.Contains("Text=\"{Binding Message, Mode=OneWay}\"", text);
+        var codeBehind = File.ReadAllText(SourcePath("src", "TestConfigEditor", "MainWindow.xaml.cs"));
+        Assert.Contains("FindAncestor<TreeViewItem>(source)", codeBehind);
+        Assert.DoesNotContain("ContainerFromElement(ProjectTree, source)", codeBehind);
     }
     [Fact]
     public void ConfigWindowDeclaresRequiredSize()
@@ -44,6 +56,26 @@ public sealed class UiContractTests
         var absoluteIconPath = Path.GetFullPath(iconPath, Path.GetDirectoryName(projectPath)!);
         Assert.True(File.Exists(absoluteIconPath));
         Assert.Equal([0, 0, 1, 0], File.ReadAllBytes(absoluteIconPath)[..4]);
+    }
+
+    [Fact]
+    public void ProjectAndInstallerDeclareVersion110()
+    {
+        var projectText = File.ReadAllText(SourcePath("src", "TestConfigEditor", "TestConfigEditor.csproj"));
+        var installerText = File.ReadAllText(SourcePath("installer", "TestConfigEditor.iss"));
+        Assert.Contains("<Version>1.1.0</Version>", projectText);
+        Assert.Contains("#define MyAppVersion \"1.1.0\"", installerText);
+    }
+
+    [Theory]
+    [InlineData("EditModeSettingsWindow.xaml")]
+    [InlineData("TemplateNameWindow.xaml")]
+    [InlineData("NameInputWindow.xaml")]
+    public void FullEditDialogsSizeToContentWithoutFixedHeight(string fileName)
+    {
+        var root = XDocument.Load(SourcePath("src", "TestConfigEditor", "Views", fileName)).Root!;
+        Assert.Equal("Height", root.Attribute("SizeToContent")?.Value);
+        Assert.Null(root.Attribute("Height"));
     }
     private static int CountOccurrences(string text, string value) =>
         (text.Length - text.Replace(value, string.Empty, StringComparison.Ordinal).Length) / value.Length;

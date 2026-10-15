@@ -37,7 +37,8 @@ public partial class App : Application
             if (picked.Config is null) return;
             try
             {
-                var viewModel = new MainWindowViewModel(picked.Path, picked.Config, json, validation, files, new UndoService(), dialogs);
+                var viewModel = new MainWindowViewModel(picked.Path, picked.Config, json, validation, files,
+                    new UndoService(), dialogs, new EditorSettingsStore());
                 var editorWindow = new MainWindow(viewModel);
                 MainWindow = editorWindow;
                 ShutdownMode = ShutdownMode.OnMainWindowClose;

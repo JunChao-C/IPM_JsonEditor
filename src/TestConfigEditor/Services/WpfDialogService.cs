@@ -21,6 +21,28 @@ public sealed class WpfDialogService(FileService files, JsonConfigService json) 
     }
     public UnsavedChoice ConfirmUnsaved() => MessageBox.Show(CurrentOwner(), "当前配置有未保存的修改。是否先保存？", "未保存的修改", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning) switch
     { MessageBoxResult.Yes => UnsavedChoice.Save, MessageBoxResult.No => UnsavedChoice.Discard, _ => UnsavedChoice.Cancel };
+    public EditModeChoice? ConfigureEditMode(bool enableFullEdit, bool rememberNextStartup)
+    {
+        var window = new EditModeSettingsWindow(enableFullEdit, rememberNextStartup);
+        if (CurrentOwner() is { } owner) window.Owner = owner;
+        return window.ShowDialog() == true ? new(window.EnableFullEdit, window.RememberNextStartup) : null;
+    }
+    public TemplateNameResult? PickTemplateAndName(string title, string itemName, IReadOnlyList<TemplateOption> templates)
+    {
+        var window = new TemplateNameWindow(title, itemName, templates);
+        if (CurrentOwner() is { } owner) window.Owner = owner;
+        return window.ShowDialog() == true && window.SelectedTemplate is { } template
+            ? new(template.Value, window.NewName) : null;
+    }
+    public NameInputResult? PromptName(string title, string label, string? initialValue = null, bool includeInitialState = false, bool initialEnabled = false)
+    {
+        var window = new NameInputWindow(title, label, initialValue, includeInitialState, initialEnabled);
+        if (CurrentOwner() is { } owner) window.Owner = owner;
+        return window.ShowDialog() == true ? new(window.InputName, window.InitialEnabled) : null;
+    }
+    public bool ConfirmDelete(string itemType, string name) => MessageBox.Show(CurrentOwner(),
+        $"确定删除{itemType}“{name}”吗？此操作可以通过 Ctrl+Z 撤销。", "确认删除",
+        MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
     public Task<PickedConfig?> PickConfigAsync(string? currentPath = null)
     {
         var vm = new ConfigSelectViewModel(files, json, this, currentPath); var window = new ConfigSelectWindow(vm); if (CurrentOwner() is { } owner) window.Owner = owner;

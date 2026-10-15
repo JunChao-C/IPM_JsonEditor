@@ -23,9 +23,10 @@ from reportlab.platypus import (
 from reportlab.platypus.tableofcontents import TableOfContents
 
 
-ROOT = Path(__file__).resolve().parents[1]
-DOCS_DIR = ROOT / "docs"
-OUTPUT_DIR = ROOT / "output" / "pdf"
+PROGRAM_ROOT = Path(__file__).resolve().parents[1]
+REPOSITORY_ROOT = PROGRAM_ROOT.parent if PROGRAM_ROOT.name.casefold() == "programe" else PROGRAM_ROOT
+DOCS_DIR = PROGRAM_ROOT / "docs"
+OUTPUT_DIR = REPOSITORY_ROOT / "output" / "pdf"
 
 BLUE = colors.HexColor("#2478F2")
 DARK_BLUE = colors.HexColor("#163A63")
@@ -346,9 +347,9 @@ def main() -> None:
     register_fonts()
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     outputs = [
-        build_one("使用操作说明.md", "使用操作说明.pdf", "测试配置编辑器 - 使用操作说明"),
+        build_one("客户使用操作说明.md", "客户使用操作说明.pdf", "测试配置编辑器 - 客户使用操作说明"),
+        build_one("内部使用操作说明.md", "内部使用操作说明.pdf", "测试配置编辑器 - 内部使用操作说明"),
         build_one("软件维护规范.md", "软件维护规范.pdf", "测试配置编辑器 - 软件维护规范"),
-        build_one("安装包制作与发布教程.md", "安装包制作与发布教程.pdf", "测试配置编辑器 - 安装包制作与发布教程"),
     ]
     for output in outputs:
         print(output)

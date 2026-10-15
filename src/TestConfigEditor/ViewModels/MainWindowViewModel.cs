@@ -13,6 +13,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     private readonly FileService _files;
     private readonly UndoService _undo;
     private readonly IDialogService _dialogs;
+    private readonly IEditorSettingsStore _settings;
     private TestConfig _config;
     private string _currentPath;
     private TreeNodeViewModel? _selectedNode;
@@ -21,11 +22,16 @@ public sealed class MainWindowViewModel : ViewModelBase
     private string _statusText = "就绪";
     private ParamRowViewModel? _selectedParameter;
     private LimitRowViewModel? _selectedLimit;
+    private bool _isFullEditEnabled;
+    private bool _rememberFullEdit;
 
     public MainWindowViewModel(string path, TestConfig config, JsonConfigService json, ValidationService validation,
-        FileService files, UndoService undo, IDialogService dialogs)
+        FileService files, UndoService undo, IDialogService dialogs, IEditorSettingsStore? settings = null)
     {
         _currentPath = path; _config = config; _json = json; _validation = validation; _files = files; _undo = undo; _dialogs = dialogs;
+        _settings = settings ?? new MemoryEditorSettingsStore();
+        _rememberFullEdit = _settings.LoadRememberFullEdit();
+        _isFullEditEnabled = _rememberFullEdit;
         SaveCommand = new AsyncRelayCommand(async () => await SaveAsync());
         OpenCommand = new AsyncRelayCommand(OpenAsync);
         ReloadCommand = new AsyncRelayCommand(ReloadAsync);
@@ -34,6 +40,19 @@ public sealed class MainWindowViewModel : ViewModelBase
         LocateErrorCommand = new RelayCommand(x => { if (x is ValidationError error) Locate(error); });
         EnableAllCommand = new RelayCommand(_ => SetAllEnableStates(true), _ => AllEnableItems().Any(x => !x.IsEnabled));
         DisableAllCommand = new RelayCommand(_ => SetAllEnableStates(false), _ => AllEnableItems().Any(x => x.IsEnabled));
+        OpenEditModeCommand = new RelayCommand(_ => OpenEditModeSettings());
+        AddTopItemCommand = new RelayCommand(_ => AddTopItem(), _ => IsFullEditEnabled && _config.TestItems.Count > 0);
+        DeleteTopItemCommand = new RelayCommand(_ => DeleteTopItem(), _ => IsFullEditEnabled && SelectedNode is not null);
+        RenameTopItemCommand = new RelayCommand(_ => RenameTopItem(), _ => IsFullEditEnabled && SelectedNode is not null);
+        AddSubItemCommand = new RelayCommand(_ => AddSubItem(), _ => IsFullEditEnabled && SelectedNode is not null && AllSubItems().Any());
+        DeleteSubItemCommand = new RelayCommand(_ => DeleteSubItem(), _ => IsFullEditEnabled && SelectedNode?.SubItem is not null);
+        RenameSubItemCommand = new RelayCommand(_ => RenameSubItem(), _ => IsFullEditEnabled && SelectedNode?.SubItem is not null);
+        AddEnableCommand = new RelayCommand(_ => AddEnable(), _ => IsFullEditEnabled && SelectedNode?.SubItem is not null);
+        DeleteEnableCommand = new RelayCommand(x => DeleteEnable(x as EnableRowViewModel), x => IsFullEditEnabled && x is EnableRowViewModel);
+        AddParameterCommand = new RelayCommand(_ => AddParameter(), _ => IsFullEditEnabled && SelectedNode?.SubItem is { Parameters.Count: > 0 });
+        DeleteParameterCommand = new RelayCommand(_ => DeleteParameter(), _ => IsFullEditEnabled && SelectedParameter is not null);
+        AddLimitCommand = new RelayCommand(_ => AddLimit(), _ => IsFullEditEnabled && SelectedNode?.SubItem is { Limits.Count: > 0 });
+        DeleteLimitCommand = new RelayCommand(_ => DeleteLimit(), _ => IsFullEditEnabled && SelectedLimit is not null);
         _undo.StateChanged += (_, _) => UndoCommand.RaiseCanExecuteChanged();
         RebuildTree();
         SetErrors(_validation.Validate(_config));
@@ -57,8 +76,8 @@ public sealed class MainWindowViewModel : ViewModelBase
             if (Set(ref _selectedNode, value)) { if (value is not null) value.IsSelected = true; SelectNode(value); }
         }
     }
-    public ParamRowViewModel? SelectedParameter { get => _selectedParameter; set => Set(ref _selectedParameter, value); }
-    public LimitRowViewModel? SelectedLimit { get => _selectedLimit; set => Set(ref _selectedLimit, value); }
+    public ParamRowViewModel? SelectedParameter { get => _selectedParameter; set { if (Set(ref _selectedParameter, value)) DeleteParameterCommand.RaiseCanExecuteChanged(); } }
+    public LimitRowViewModel? SelectedLimit { get => _selectedLimit; set { if (Set(ref _selectedLimit, value)) DeleteLimitCommand.RaiseCanExecuteChanged(); } }
     public string CurrentPath { get => _currentPath; private set { if (Set(ref _currentPath, value)) OnPropertyChanged(nameof(WindowTitle)); } }
     public string SelectionPath => SelectedNode?.SubItem is null ? SelectedNode?.TestItem.TopTestItem ?? string.Empty : $"{SelectedNode.TestItem.TopTestItem} / {SelectedNode.SubItem.Name}";
     public string WindowTitle => $"测试配置编辑器 - {System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(CurrentPath))}{(IsDirty ? " *" : string.Empty)}";
@@ -69,6 +88,9 @@ public sealed class MainWindowViewModel : ViewModelBase
     public DateTime? LastSavedAt { get => _lastSavedAt; private set { if (Set(ref _lastSavedAt, value)) OnPropertyChanged(nameof(LastSavedText)); } }
     public string LastSavedText => LastSavedAt is null ? "尚未保存" : $"最近保存：{LastSavedAt:yyyy-MM-dd HH:mm:ss}";
     public string StatusText { get => _statusText; private set => Set(ref _statusText, value); }
+    public bool IsFullEditEnabled => _isFullEditEnabled;
+    public bool IsCustomerMode => !IsFullEditEnabled;
+    public string EditModeText => IsFullEditEnabled ? "全编辑模式" : "客户模式";
 
     public AsyncRelayCommand SaveCommand { get; }
     public AsyncRelayCommand OpenCommand { get; }
@@ -78,6 +100,19 @@ public sealed class MainWindowViewModel : ViewModelBase
     public RelayCommand LocateErrorCommand { get; }
     public RelayCommand EnableAllCommand { get; }
     public RelayCommand DisableAllCommand { get; }
+    public RelayCommand OpenEditModeCommand { get; }
+    public RelayCommand AddTopItemCommand { get; }
+    public RelayCommand DeleteTopItemCommand { get; }
+    public RelayCommand RenameTopItemCommand { get; }
+    public RelayCommand AddSubItemCommand { get; }
+    public RelayCommand DeleteSubItemCommand { get; }
+    public RelayCommand RenameSubItemCommand { get; }
+    public RelayCommand AddEnableCommand { get; }
+    public RelayCommand DeleteEnableCommand { get; }
+    public RelayCommand AddParameterCommand { get; }
+    public RelayCommand DeleteParameterCommand { get; }
+    public RelayCommand AddLimitCommand { get; }
+    public RelayCommand DeleteLimitCommand { get; }
     public event EventHandler<ValidationError>? ErrorNavigationRequested;
     public event EventHandler? SelectionChanged;
 
@@ -96,6 +131,193 @@ public sealed class MainWindowViewModel : ViewModelBase
     }
 
     internal string? NumericError(FlexibleText value) => _validation.ValidateNumeric(value);
+
+    private void OpenEditModeSettings()
+    {
+        var choice = _dialogs.ConfigureEditMode(IsFullEditEnabled, _rememberFullEdit);
+        if (choice is null) return;
+        var remember = choice.EnableFullEdit && choice.RememberNextStartup;
+        try { _settings.SaveRememberFullEdit(remember); }
+        catch (Exception ex) { _dialogs.ShowError("保存设置失败", ex.Message); return; }
+        _rememberFullEdit = remember;
+        SetFullEditMode(choice.EnableFullEdit);
+    }
+
+    private void SetFullEditMode(bool enabled)
+    {
+        if (_isFullEditEnabled == enabled) return;
+        _isFullEditEnabled = enabled;
+        OnPropertyChanged(nameof(IsFullEditEnabled));
+        OnPropertyChanged(nameof(IsCustomerMode));
+        OnPropertyChanged(nameof(EditModeText));
+        foreach (var row in EnableRows) row.RefreshMode();
+        foreach (var row in ParameterRows) row.RefreshMode();
+        foreach (var row in LimitRows) row.RefreshMode();
+        RaiseEditCommandStates();
+        StatusText = enabled ? "已启用全编辑模式" : "已恢复客户模式";
+    }
+
+    private void AddTopItem()
+    {
+        var templates = _config.TestItems.Select(x => new TemplateOption(x.TopTestItem ?? "(未命名主项)", x)).ToArray();
+        var result = _dialogs.PickTemplateAndName("新增主项", "主项", templates);
+        if (result?.Template is not TestItem template) return;
+        if (NameExists(_config.TestItems.Select(x => x.TopTestItem), result.Name)) { DuplicateName("主项", result.Name); return; }
+        var item = ModelCloneService.Clone(template); item.TopTestItem = result.Name; item.TopTestItemTypeValid = true;
+        var index = _config.TestItems.Count;
+        Change(() => _config.TestItems.Insert(index, item), () => _config.TestItems.Remove(item),
+            () => { RebuildTree(item, item.SubTestItems.FirstOrDefault()); RaiseEditCommandStates(); });
+    }
+
+    private void DeleteTopItem()
+    {
+        var item = SelectedNode?.TestItem;
+        if (item is null || !_dialogs.ConfirmDelete("主项", item.TopTestItem ?? "(未命名)")) return;
+        var index = _config.TestItems.IndexOf(item);
+        Change(() => _config.TestItems.Remove(item), () => _config.TestItems.Insert(index, item),
+            () => { RebuildTree(); RaiseEditCommandStates(); });
+    }
+
+    private void RenameTopItem()
+    {
+        var item = SelectedNode?.TestItem;
+        if (item is null) return;
+        var result = _dialogs.PromptName("重命名主项", "主项名称", item.TopTestItem);
+        if (result is null || string.Equals(item.TopTestItem, result.Name, StringComparison.Ordinal)) return;
+        if (_config.TestItems.Any(x => !ReferenceEquals(x, item) && SameName(x.TopTestItem, result.Name))) { DuplicateName("主项", result.Name); return; }
+        var old = item.TopTestItem; var oldType = item.TopTestItemTypeValid; var selectedSub = SelectedNode?.SubItem;
+        Change(() => { item.TopTestItem = result.Name; item.TopTestItemTypeValid = true; },
+            () => { item.TopTestItem = old; item.TopTestItemTypeValid = oldType; },
+            () => RebuildTree(item, selectedSub));
+    }
+
+    private void AddSubItem()
+    {
+        var top = SelectedNode?.TestItem;
+        if (top is null) return;
+        var templates = _config.TestItems.SelectMany(parent => parent.SubTestItems.Select(sub =>
+            new TemplateOption($"{parent.TopTestItem ?? "(未命名主项)"} / {sub.Name ?? "(未命名子项)"}", sub))).ToArray();
+        var result = _dialogs.PickTemplateAndName("新增子项", "子项", templates);
+        if (result?.Template is not SubTestItem template) return;
+        if (NameExists(top.SubTestItems.Select(x => x.Name), result.Name)) { DuplicateName("子项", result.Name); return; }
+        var item = ModelCloneService.Clone(template); item.Name = result.Name; item.NameTypeValid = true;
+        var index = top.SubTestItems.Count;
+        Change(() => top.SubTestItems.Insert(index, item), () => top.SubTestItems.Remove(item),
+            () => { RebuildTree(top, item); RaiseEditCommandStates(); });
+    }
+
+    private void DeleteSubItem()
+    {
+        var top = SelectedNode?.TestItem; var item = SelectedNode?.SubItem;
+        if (top is null || item is null || !_dialogs.ConfirmDelete("子项", item.Name ?? "(未命名)")) return;
+        var index = top.SubTestItems.IndexOf(item);
+        Change(() => top.SubTestItems.Remove(item), () => top.SubTestItems.Insert(index, item),
+            () => { RebuildTree(top); RaiseEditCommandStates(); });
+    }
+
+    private void RenameSubItem()
+    {
+        var top = SelectedNode?.TestItem; var item = SelectedNode?.SubItem;
+        if (top is null || item is null) return;
+        var result = _dialogs.PromptName("重命名子项", "子项名称", item.Name);
+        if (result is null || string.Equals(item.Name, result.Name, StringComparison.Ordinal)) return;
+        if (top.SubTestItems.Any(x => !ReferenceEquals(x, item) && SameName(x.Name, result.Name))) { DuplicateName("子项", result.Name); return; }
+        var old = item.Name; var oldType = item.NameTypeValid;
+        Change(() => { item.Name = result.Name; item.NameTypeValid = true; },
+            () => { item.Name = old; item.NameTypeValid = oldType; }, () => RebuildTree(top, item));
+    }
+
+    private void AddEnable()
+    {
+        var sub = SelectedNode?.SubItem;
+        if (sub is null) return;
+        var result = _dialogs.PromptName("新增 Enable 通道", "通道名称", includeInitialState: true);
+        if (result is null) return;
+        if (NameExists(sub.Enable.Select(x => x.ChannelName), result.Name)) { DuplicateName("Enable 通道", result.Name); return; }
+        var item = new EnableItem { ChannelName = result.Name, IsEnabled = result.InitialEnabled };
+        var index = sub.Enable.Count;
+        Change(() => sub.Enable.Insert(index, item), () => sub.Enable.Remove(item),
+            () => { RefreshCurrentRows(); NotifyEnableStatesChanged(); RaiseEditCommandStates(); });
+    }
+
+    private void DeleteEnable(EnableRowViewModel? row)
+    {
+        var sub = SelectedNode?.SubItem;
+        if (sub is null || row is null || !_dialogs.ConfirmDelete("Enable 通道", row.ChannelName)) return;
+        var item = row.Model; var index = sub.Enable.IndexOf(item);
+        Change(() => sub.Enable.Remove(item), () => sub.Enable.Insert(index, item),
+            () => { RefreshCurrentRows(); NotifyEnableStatesChanged(); RaiseEditCommandStates(); });
+    }
+
+    private void AddParameter()
+    {
+        var sub = SelectedNode?.SubItem;
+        if (sub is null) return;
+        var options = sub.Parameters.Select((item, index) => new TemplateOption(item.Name.Value ?? $"参数 {index + 1}", item)).ToArray();
+        if (options.Length == 0) { _dialogs.ShowInfo("无法新增", "当前子项没有可用的 ParamCFG 模板。"); return; }
+        var result = _dialogs.PickTemplateAndName("新增 ParamCFG", "ParamCFG", options);
+        if (result?.Template is not ParamCfgItem template) return;
+        if (NameExists(sub.Parameters.Select(x => x.Name.Value), result.Name)) { DuplicateName("ParamCFG", result.Name); return; }
+        var item = ModelCloneService.Clone(template); item.Name.Value = result.Name;
+        var index = sub.Parameters.Count;
+        Change(() => sub.Parameters.Insert(index, item), () => sub.Parameters.Remove(item),
+            () => { RefreshCurrentRows(item); RaiseEditCommandStates(); });
+    }
+
+    private void DeleteParameter()
+    {
+        var sub = SelectedNode?.SubItem; var row = SelectedParameter;
+        if (sub is null || row is null || !_dialogs.ConfirmDelete("ParamCFG", row.Name ?? "(未命名)")) return;
+        var item = row.Model; var index = sub.Parameters.IndexOf(item);
+        Change(() => sub.Parameters.Remove(item), () => sub.Parameters.Insert(index, item),
+            () => { RefreshCurrentRows(); RaiseEditCommandStates(); });
+    }
+
+    private void AddLimit()
+    {
+        var sub = SelectedNode?.SubItem;
+        if (sub is null) return;
+        var options = sub.Limits.Select((item, index) => new TemplateOption(item.Name.Value ?? $"Limits {index + 1}", item)).ToArray();
+        if (options.Length == 0) { _dialogs.ShowInfo("无法新增", "当前子项没有可用的 Limits 模板。"); return; }
+        var result = _dialogs.PickTemplateAndName("新增 Limits", "Limits", options);
+        if (result?.Template is not LimitItem template) return;
+        if (NameExists(sub.Limits.Select(x => x.Name.Value), result.Name)) { DuplicateName("Limits", result.Name); return; }
+        var item = ModelCloneService.Clone(template); item.Name.Value = result.Name;
+        var index = sub.Limits.Count;
+        Change(() => sub.Limits.Insert(index, item), () => sub.Limits.Remove(item),
+            () => { RefreshCurrentRows(selectLimit: item); RaiseEditCommandStates(); });
+    }
+
+    private void DeleteLimit()
+    {
+        var sub = SelectedNode?.SubItem; var row = SelectedLimit;
+        if (sub is null || row is null || !_dialogs.ConfirmDelete("Limits", row.Name ?? "(未命名)")) return;
+        var item = row.Model; var index = sub.Limits.IndexOf(item);
+        Change(() => sub.Limits.Remove(item), () => sub.Limits.Insert(index, item),
+            () => { RefreshCurrentRows(); RaiseEditCommandStates(); });
+    }
+
+    private void RefreshCurrentRows(ParamCfgItem? selectParameter = null, LimitItem? selectLimit = null)
+    {
+        var node = SelectedNode;
+        SelectNode(node);
+        if (selectParameter is not null) SelectedParameter = ParameterRows.FirstOrDefault(x => ReferenceEquals(x.Model, selectParameter));
+        if (selectLimit is not null) SelectedLimit = LimitRows.FirstOrDefault(x => ReferenceEquals(x.Model, selectLimit));
+    }
+
+    private IEnumerable<SubTestItem> AllSubItems() => _config.TestItems.SelectMany(x => x.SubTestItems);
+    private static bool NameExists(IEnumerable<string?> names, string value) => names.Any(x => SameName(x, value));
+    private static bool SameName(string? left, string? right) => string.Equals(left?.Trim(), right?.Trim(), StringComparison.OrdinalIgnoreCase);
+    private void DuplicateName(string itemType, string name) => _dialogs.ShowError("名称重复", $"{itemType}名称“{name}”已经存在。");
+
+    private void RaiseEditCommandStates()
+    {
+        AddTopItemCommand.RaiseCanExecuteChanged(); DeleteTopItemCommand.RaiseCanExecuteChanged(); RenameTopItemCommand.RaiseCanExecuteChanged();
+        AddSubItemCommand.RaiseCanExecuteChanged(); DeleteSubItemCommand.RaiseCanExecuteChanged(); RenameSubItemCommand.RaiseCanExecuteChanged();
+        AddEnableCommand.RaiseCanExecuteChanged(); DeleteEnableCommand.RaiseCanExecuteChanged();
+        AddParameterCommand.RaiseCanExecuteChanged(); DeleteParameterCommand.RaiseCanExecuteChanged();
+        AddLimitCommand.RaiseCanExecuteChanged(); DeleteLimitCommand.RaiseCanExecuteChanged();
+    }
 
     private async Task<bool> SaveAsync()
     {
@@ -150,7 +372,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         RebuildTree(); SetErrors(_validation.Validate(config)); StatusText = "配置已加载";
     }
 
-    private void RebuildTree(SubTestItem? select = null)
+    private void RebuildTree(TestItem? selectTop = null, SubTestItem? selectSub = null)
     {
         TreeNodes.Clear();
         foreach (var top in _config.TestItems)
@@ -160,8 +382,11 @@ public sealed class MainWindowViewModel : ViewModelBase
             TreeNodes.Add(root);
         }
         RefreshEnabledTree();
-        SelectedNode = select is null ? TreeNodes.SelectMany(x => x.Children).FirstOrDefault() ?? TreeNodes.FirstOrDefault()
-            : TreeNodes.SelectMany(x => x.Children).FirstOrDefault(x => ReferenceEquals(x.SubItem, select));
+        SelectedNode = selectSub is not null
+            ? TreeNodes.SelectMany(x => x.Children).FirstOrDefault(x => ReferenceEquals(x.SubItem, selectSub))
+            : selectTop is not null ? TreeNodes.FirstOrDefault(x => ReferenceEquals(x.TestItem, selectTop))
+            : TreeNodes.SelectMany(x => x.Children).FirstOrDefault() ?? TreeNodes.FirstOrDefault();
+        SelectedNode ??= TreeNodes.FirstOrDefault();
     }
 
     private void SelectNode(TreeNodeViewModel? node)
@@ -176,6 +401,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
         UpdateEnabledTreeSelection();
         OnPropertyChanged(nameof(SelectionPath)); OnPropertyChanged(nameof(HasSelection)); SelectionChanged?.Invoke(this, EventArgs.Empty);
+        RaiseEditCommandStates();
     }
 
     private IEnumerable<EnableItem> AllEnableItems() =>
@@ -311,44 +537,71 @@ public abstract class EditableRowViewModel(MainWindowViewModel owner) : ViewMode
 
 public sealed class EnableRowViewModel(MainWindowViewModel owner, EnableItem model, Action changed) : EditableRowViewModel(owner)
 {
-    public string ChannelName => model.ChannelName ?? string.Empty;
+    internal EnableItem Model => model;
+    public bool IsFullEditEnabled => Owner.IsFullEditEnabled;
+    public string ChannelName
+    {
+        get => model.ChannelName ?? string.Empty;
+        set
+        {
+            if (!Owner.IsFullEditEnabled || (model.ChannelName == value && model.ChannelNameValid)) return;
+            var old = model.ChannelName; var oldType = model.ChannelNameValid;
+            Owner.Change(() => { model.ChannelName = value; model.ChannelNameValid = true; },
+                () => { model.ChannelName = old; model.ChannelNameValid = oldType; },
+                () => { OnPropertyChanged(); changed(); });
+        }
+    }
     public bool IsEnabled
     {
         get => model.IsEnabled;
         set { if (model.IsEnabled != value) { var old = model.IsEnabled; Owner.Change(() => model.IsEnabled = value, () => model.IsEnabled = old, () => { OnPropertyChanged(); changed(); }); } }
     }
-    public override string this[string columnName] => columnName == nameof(IsEnabled) && !model.BooleanTypeValid ? "必须是布尔值" : string.Empty;
+    public override string this[string columnName] => columnName switch
+    {
+        nameof(ChannelName) when !model.ChannelNameValid || string.IsNullOrWhiteSpace(model.ChannelName) => "通道名称不能为空",
+        nameof(IsEnabled) when !model.BooleanTypeValid => "必须是布尔值",
+        _ => string.Empty
+    };
     public void Refresh() => OnPropertyChanged(nameof(IsEnabled));
+    public void RefreshMode() => OnPropertyChanged(nameof(IsFullEditEnabled));
 }
 
 public sealed class ParamRowViewModel(MainWindowViewModel owner, ParamCfgItem model) : EditableRowViewModel(owner)
 {
-    public string? Name => model.Name.Value;
+    internal ParamCfgItem Model => model;
+    public bool IsFullEditEnabled => Owner.IsFullEditEnabled;
+    public string? Name { get => model.Name.Value; set { if (Owner.IsFullEditEnabled) ChangeText(model.Name, value, nameof(Name)); } }
     public string? SetVal { get => model.SetVal.Value; set => ChangeText(model.SetVal, value, nameof(SetVal)); }
     public string? Low { get => model.Low.Value; set => ChangeText(model.Low, value, nameof(Low)); }
     public string? High { get => model.High.Value; set => ChangeText(model.High, value, nameof(High)); }
-    public string? Unit { get => model.Unit.Value; set => ChangeText(model.Unit, value, nameof(Unit)); }
+    public string? Unit { get => model.Unit.Value; set { if (Owner.IsFullEditEnabled) ChangeText(model.Unit, value, nameof(Unit)); } }
     public string? Comment { get => model.Comment.Value; set => ChangeText(model.Comment, value, nameof(Comment)); }
     public override string this[string name] => name switch
     {
         nameof(SetVal) => Owner.NumericError(model.SetVal) ?? string.Empty, nameof(Low) => Owner.NumericError(model.Low) ?? string.Empty, nameof(High) => Owner.NumericError(model.High) ?? string.Empty,
+        nameof(Name) when !model.Name.HasValidJsonType => "必须是字符串或 null",
         nameof(Unit) when !model.Unit.HasValidJsonType => "必须是字符串或 null", nameof(Comment) when !model.Comment.HasValidJsonType => "必须是字符串或 null", _ => string.Empty
     };
+    public void RefreshMode() => OnPropertyChanged(nameof(IsFullEditEnabled));
 }
 
 public sealed class LimitRowViewModel(MainWindowViewModel owner, LimitItem model) : EditableRowViewModel(owner)
 {
-    public string? Name => model.Name.Value;
+    internal LimitItem Model => model;
+    public bool IsFullEditEnabled => Owner.IsFullEditEnabled;
+    public string? Name { get => model.Name.Value; set { if (Owner.IsFullEditEnabled) ChangeText(model.Name, value, nameof(Name)); } }
     public string? CompType { get => model.CompType.Value; set => ChangeText(model.CompType, value, nameof(CompType)); }
     public string? Low { get => model.Low.Value; set => ChangeText(model.Low, value, nameof(Low)); }
     public string? High { get => model.High.Value; set => ChangeText(model.High, value, nameof(High)); }
-    public string? Unit { get => model.Unit.Value; set => ChangeText(model.Unit, value, nameof(Unit)); }
+    public string? Unit { get => model.Unit.Value; set { if (Owner.IsFullEditEnabled) ChangeText(model.Unit, value, nameof(Unit)); } }
     public string? Comment { get => model.Comment.Value; set => ChangeText(model.Comment, value, nameof(Comment)); }
     public override string this[string name] => name switch
     {
         nameof(CompType) when !model.CompType.HasValidJsonType => "必须是字符串",
         nameof(CompType) when !CompTypeCatalog.IsValid(model.CompType.Value) => "比较类型无效",
         nameof(Low) => Owner.NumericError(model.Low) ?? string.Empty, nameof(High) => Owner.NumericError(model.High) ?? string.Empty,
+        nameof(Name) when !model.Name.HasValidJsonType => "必须是字符串或 null",
         nameof(Unit) when !model.Unit.HasValidJsonType => "必须是字符串或 null", nameof(Comment) when !model.Comment.HasValidJsonType => "必须是字符串或 null", _ => string.Empty
     };
+    public void RefreshMode() => OnPropertyChanged(nameof(IsFullEditEnabled));
 }

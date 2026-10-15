@@ -1,12 +1,12 @@
 # 测试配置编辑器
 
-用于编辑 `D:\PrjFolder\Prj_Config` 下各项目子项目录中的 `SequenceParamCFG.json`。应用采用 WPF、.NET 8 和 MVVM，支持配置校验、安全保存、未知字段保留及撤销。
+用于编辑 `D:\PrjFolder\Prj_Config` 下各项目子项目录中的 `SequenceParamCFG.json`。应用采用 WPF、.NET 8 和 MVVM，支持客户模式与全编辑模式、配置校验、安全保存、未知字段保留及撤销。
 
 ## 环境要求
 
 - Windows 10/11 x64
 - 源码构建需要 .NET 8 SDK
-- 自包含发布版无需在目标电脑另行安装 .NET
+- `publish\win-x64` 中的发布版为 self-contained，运行时无需另行安装 .NET
 
 ## 构建与测试
 
@@ -21,41 +21,55 @@ dotnet test .\TestConfigEditor.sln -c Release
 dotnet publish .\src\TestConfigEditor\TestConfigEditor.csproj `
   -c Release -r win-x64 --self-contained true `
   -o .\publish\win-x64
-
-ISCC.exe .\installer\TestConfigEditor.iss
 ```
 
-发布目录包含 `TestConfigEditor.exe`、运行依赖及 `配置说明.txt`，安装程序生成到 `release` 目录。
+发布目录包含 `TestConfigEditor.exe`、运行依赖及 `配置说明.txt`。
 
 ## 配置约定
 
 - 固定根目录：`D:\PrjFolder\Prj_Config`
 - 根目录的第一层文件夹是项目目录，项目目录的直接子文件夹是可选配置子项
-- 选择窗口忽略 `FamilyCFG`（不区分大小写），也支持直接选择 JSON 文件
+- 选择窗口先选择项目目录，再列出该项目的直接子项目录，并忽略 `FamilyCFG`（不区分大小写）
+- 也可通过“直接选择 JSON 文件”打开固定根目录以外的配置文件
 - 数值字段 `SetVal`、`Low`、`High` 以字符串保存，校验时按普通十进制数解析
 - 每条 ParamCFG 必须满足 `Low ≤ SetVal ≤ High`
 - `CompType` 在界面显示中文，保存时写回约定的英文代码
-- 未知 JSON 字段不显示、不允许编辑，但保存时会保留
+- 未知 JSON 字段不显示、不允许编辑，但保存时会置于已知字段之后重新写回
+- JSON 使用 UTF-8 和统一缩进，数组顺序不会自动调整
 
-## 主要操作
+## 操作说明
 
-- `Ctrl+S` 保存，`Ctrl+Z` 撤销
-- 顶层项目及子测试项结构只读，不支持新增、删除或重命名
-- 右侧显示整个文件中已启用的子测试项及 Enable 通道
-- “全部开启”和“全部关闭”作用于当前文件内全部 Enable 通道
-- 校验错误会显示在底部错误面板，可点击“定位”跳转
+- 配置选择：先选择项目，再选择子项目录；也可直接浏览并选择 JSON 文件
+- 工具栏：打开配置、重新加载、保存、校验配置
+- 快捷键：`Ctrl+S` 保存，`Ctrl+Z` 撤销，`Ctrl+F2` 打开编辑模式设置
+- 默认客户模式保持原有限制；全编辑模式可编辑名称和 Unit，并可新增、删除、重命名主项、子项、Enable、ParamCFG 与 Limits
+- 全编辑模式的结构操作集中在左侧项目树、Enable 区域、ParamCFG 表格和 Limits 表格的右键菜单中
+- 新增主项或子项时从当前 JSON 的任意同类项目选择模板；新增 ParamCFG 或 Limits 时从当前子项选择模板
+- 全编辑模式仅用于防止误操作，不是身份认证或安全权限边界；“下次启动时无需再次选择”只保存在当前 Windows 用户设置中
+- 右侧按“顶层项目 → 已启用子测试项 → Enable 通道”显示整个文件的启用状态；通道默认折叠在子测试项下
+- 顶部工具栏的“全部开启”和“全部关闭”作用于当前文件内所有 Enable 通道，并可通过 `Ctrl+Z` 整体撤销
+- 修改 `Comment` 时允许多行输入，保存时换行转换为空格，并保留其他空格
+- 有校验错误时底部错误面板自动显示；点击“定位”可跳转到对应项目和字段
 
 ## 项目结构
 
-- `src/TestConfigEditor`：WPF 应用源码
+- `src/TestConfigEditor`：WPF 应用、Models、ViewModels、Services、Commands、Controls 和 Views
 - `tests/TestConfigEditor.Tests`：xUnit 自动化测试
 - `installer/TestConfigEditor.iss`：Inno Setup 安装包脚本
-- `docs`：用户、维护和发布文档
+- `docs`：可编辑维护文档
 - `tools`：文档生成等维护工具
+- `Userfile_In` 与 `output`：仅存在于本地工作区，已从 Git 排除
 
-## 文档
+## 配套文档
 
-- [使用操作说明（PDF）](docs/使用操作说明.pdf)
-- [使用操作说明（Markdown）](docs/使用操作说明.md)
-- [软件维护规范](docs/软件维护规范.md)
-- [安装包制作与发布教程](docs/安装包制作与发布教程.md)
+- `docs/客户使用操作说明.md`：仅包含客户日常可见功能
+- `docs/内部使用操作说明.md`：包含全编辑模式及全部结构维护功能
+- `docs/软件维护规范.md`：代码架构、校验、测试和发布维护约束
+
+PDF 由源稿生成到本地 `output/pdf`，该目录不会提交到 Git。
+
+安装 Python 和 ReportLab 后，可运行以下命令重新生成三份 PDF：
+
+```powershell
+python .\tools\build_documentation_pdfs.py
+```

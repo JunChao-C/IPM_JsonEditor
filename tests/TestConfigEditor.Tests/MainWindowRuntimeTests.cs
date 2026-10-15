@@ -30,10 +30,19 @@ public sealed class MainWindowRuntimeTests
                 });
                 top.SubTestItems.Add(sub); config.TestItems.Add(top);
                 var validation = new ValidationService();
+                var dialogs = new FakeDialogs();
                 var viewModel = new MainWindowViewModel("C:\\Temp\\SequenceParamCFG.json", config,
-                    new JsonConfigService(validation), validation, new FileService(), new UndoService(), new FakeDialogs());
+                    new JsonConfigService(validation), validation, new FileService(), new UndoService(), dialogs);
                 var window = new MainWindow(viewModel);
                 Assert.Equal(1400, window.Width); Assert.Equal(900, window.Height);
+                AssertUnitColumnIsReadOnly(window, "ParameterGrid");
+                AssertUnitColumnIsReadOnly(window, "LimitGrid");
+                dialogs.EditModeChoice = new(true, false);
+                viewModel.OpenEditModeCommand.Execute(null);
+                AssertUnitColumnIsEditable(window, "ParameterGrid");
+                AssertUnitColumnIsEditable(window, "LimitGrid");
+                dialogs.EditModeChoice = new(false, false);
+                viewModel.OpenEditModeCommand.Execute(null);
                 AssertUnitColumnIsReadOnly(window, "ParameterGrid");
                 AssertUnitColumnIsReadOnly(window, "LimitGrid");
                 window.Show();
@@ -61,8 +70,19 @@ public sealed class MainWindowRuntimeTests
         Assert.True(unitColumn.IsReadOnly);
     }
 
+    private static void AssertUnitColumnIsEditable(MainWindow window, string gridName)
+    {
+        var grid = Assert.IsType<DataGrid>(window.FindName(gridName));
+        var unitColumn = Assert.Single(grid.Columns, column => Equals(column.Header, "Unit"));
+        Assert.False(unitColumn.IsReadOnly);
+        var nameColumn = Assert.Single(grid.Columns, column => Equals(column.Header, "Name"));
+        Assert.False(nameColumn.IsReadOnly);
+    }
+
     private sealed class FakeDialogs : IDialogService
     {
+        public EditModeChoice? EditModeChoice { get; set; }
+        public EditModeChoice? ConfigureEditMode(bool enableFullEdit, bool rememberNextStartup) => EditModeChoice;
         public UnsavedChoice ConfirmUnsaved() => UnsavedChoice.Discard;
         public string? PickJsonFile(string? initialDirectory = null) => null;
         public Task<PickedConfig?> PickConfigAsync(string? currentPath = null) => Task.FromResult<PickedConfig?>(null);

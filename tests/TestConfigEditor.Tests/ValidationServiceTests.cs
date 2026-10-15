@@ -34,6 +34,29 @@ public sealed class ValidationServiceTests
         first.Enable.Add(new EnableItem { ChannelName = "C" }); Assert.Contains(_service.Validate(config), x => x.Field == "ChannelName" && x.Message.Contains("重复"));
     }
 
+    [Fact]
+    public void RejectsDuplicateParamAndLimitNamesWithinCurrentSubItem()
+    {
+        var config = ConfigWithParam("2", "1", "3");
+        var sub = config.TestItems[0].SubTestItems[0];
+        sub.Parameters.Add(new ParamCfgItem
+        {
+            Name = new FlexibleText(" param "), SetVal = new FlexibleText("2"), Low = new FlexibleText("1"),
+            High = new FlexibleText("3"), Unit = new FlexibleText("V"), Comment = new FlexibleText(null)
+        });
+        sub.Limits.Add(new LimitItem
+        {
+            Name = new FlexibleText("Limit"), CompType = new FlexibleText("GELE"), Low = new FlexibleText("1"),
+            High = new FlexibleText("3"), Unit = new FlexibleText("V"), Comment = new FlexibleText(null)
+        });
+        sub.Limits.Add(ModelCloneService.Clone(sub.Limits[0]));
+
+        var errors = _service.Validate(config);
+
+        Assert.Contains(errors, x => x.Section == "ParamCFG" && x.Field == "Name" && x.Message.Contains("重复"));
+        Assert.Contains(errors, x => x.Section == "Limits" && x.Field == "Name" && x.Message.Contains("重复"));
+    }
+
     [Theory]
     [InlineData("1.5", "1.5", "1.5")]
     [InlineData("2", "1", "3")]
