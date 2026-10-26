@@ -1,8 +1,11 @@
 #define MyAppName "TestConfigEditor"
 #define MyAppDisplayName "测试配置编辑器"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.1.1"
 #define MyAppPublisher "IPM"
 #define MyAppExeName "TestConfigEditor.exe"
+#ifndef PublishDir
+#define PublishDir "..\publish\win-x64"
+#endif
 
 [Setup]
 AppId={{9D1D7920-AB69-4C35-98A4-1AF09F0715B8}
@@ -31,7 +34,7 @@ CloseApplications=yes
 Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [Files]
-Source: "..\publish\win-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "logs\*"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{autoprograms}\{#MyAppDisplayName}"; Filename: "{app}\{#MyAppExeName}"

@@ -82,15 +82,12 @@ public sealed class JsonConfigService
     private static EnableItem ParseEnable(JsonObject obj)
     {
         var result = new EnableItem();
-        var first = obj.FirstOrDefault();
-        if (!string.IsNullOrEmpty(first.Key))
-        {
-            result.ChannelName = first.Key;
-            if (first.Value is JsonValue value && value.TryGetValue<bool>(out var enabled)) result.IsEnabled = enabled;
-            else result.BooleanTypeValid = false;
-            foreach (var pair in obj.Skip(1)) result.UnknownFields[pair.Key] = pair.Value?.DeepClone();
-        }
-        else result.ChannelNameValid = false;
+        (result.ChannelName, result.ChannelNameValid) = ReadRequiredString(obj["Name"]);
+        if (obj["Val"] is JsonValue value && value.TryGetValue<bool>(out var enabled))
+            result.IsEnabled = enabled;
+        else
+            result.BooleanTypeValid = false;
+        CopyUnknown(obj, result, "Name", "Val");
         return result;
     }
 
@@ -134,8 +131,12 @@ public sealed class JsonConfigService
 
     private static JsonObject WriteEnable(EnableItem item)
     {
-        var obj = new JsonObject(); if (!string.IsNullOrEmpty(item.ChannelName)) obj[item.ChannelName] = item.IsEnabled;
-        AppendUnknown(obj, item.UnknownFields, item.ChannelName ?? string.Empty); return obj;
+        var obj = new JsonObject
+        {
+            ["Name"] = item.ChannelName,
+            ["Val"] = item.IsEnabled
+        };
+        AppendUnknown(obj, item.UnknownFields, "Name", "Val"); return obj;
     }
 
     private static JsonObject WriteParam(ParamCfgItem p)

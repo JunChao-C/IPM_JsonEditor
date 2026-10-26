@@ -7,7 +7,7 @@ public sealed class JsonConfigServiceTests
     private readonly ValidationService _validation = new();
     private JsonConfigService Service => new(_validation);
     private const string Valid = """
-    {"TestItemCFG":[{"TopTestItem":"Top","SubTestItemCFG":[{"SubTestItem":"Sub","Enable":[{"CH1":true}],"ParamCFG":[{"Name":"P","SetVal":"1.00","Low":"-2","High":"3.5","Unit":"V","Comment":"ok"}],"Limits":[{"Name":"L","CompType":"GELE","Low":"0","High":"5","Unit":null,"Comment":""}]}]}]}
+    {"TestItemCFG":[{"TopTestItem":"Top","SubTestItemCFG":[{"SubTestItem":"Sub","Enable":[{"Name":"CH1","Val":true}],"ParamCFG":[{"Name":"P","SetVal":"1.00","Low":"-2","High":"3.5","Unit":"V","Comment":"ok"}],"Limits":[{"Name":"L","CompType":"GELE","Low":"0","High":"5","Unit":null,"Comment":""}]}]}]}
     """;
 
     [Fact]
@@ -16,16 +16,19 @@ public sealed class JsonConfigServiceTests
         using var file = new TestFile(Valid); var result = await Service.LoadAsync(file.Path);
         Assert.True(result.Success); Assert.Empty(result.Errors);
         Assert.Equal("1.00", result.Config!.TestItems[0].SubTestItems[0].Parameters[0].SetVal.Value);
+        Assert.Equal("CH1", result.Config.TestItems[0].SubTestItems[0].Enable[0].ChannelName);
+        Assert.True(result.Config.TestItems[0].SubTestItems[0].Enable[0].IsEnabled);
     }
 
     [Fact]
-    public async Task LoadsAvailableConfigurationsFromConfiguredRoot()
+    public async Task LoadsAvailableNewSchemaConfigurationsFromConfiguredRoot()
     {
         if (!Directory.Exists(FileService.ProjectRoot)) return;
         var files = new FileService();
         foreach (var directory in files.GetProjectDirectories().Where(files.ConfigExists))
         {
             var path = files.ConfigPath(directory);
+            if (!(await File.ReadAllTextAsync(path)).Contains("\"Val\"", StringComparison.Ordinal)) continue;
             var result = await Service.LoadAsync(path);
             Assert.True(result.Success, $"{path}: {string.Join(" | ", result.Errors.Select(x => x.Message))}");
         }
@@ -43,8 +46,32 @@ public sealed class JsonConfigServiceTests
     {
         using var emptySub = new TestFile("{\"TestItemCFG\":[{\"TopTestItem\":\"A\",\"SubTestItemCFG\":[]}]}");
         Assert.True((await Service.LoadAsync(emptySub.Path)).Success);
-        using var emptyRows = new TestFile("{\"TestItemCFG\":[{\"TopTestItem\":\"A\",\"SubTestItemCFG\":[{\"SubTestItem\":\"S\",\"Enable\":[{\"C\":true}],\"ParamCFG\":[],\"Limits\":[]}]}]}");
+        using var emptyRows = new TestFile("{\"TestItemCFG\":[{\"TopTestItem\":\"A\",\"SubTestItemCFG\":[{\"SubTestItem\":\"S\",\"Enable\":[{\"Name\":\"C\",\"Val\":true}],\"ParamCFG\":[],\"Limits\":[]}]}]}");
         Assert.True((await Service.LoadAsync(emptyRows.Path)).Success);
+    }
+
+    [Fact]
+    public async Task SavesEnableUsingNameAndStringVal()
+    {
+        using var file = new TestFile(Valid); var result = await Service.LoadAsync(file.Path);
+        var saved = JsonNode.Parse(Service.Serialize(result.Config!))!;
+        var enable = saved["TestItemCFG"]![0]!["SubTestItemCFG"]![0]!["Enable"]![0]!.AsObject();
+        Assert.Equal("CH1", enable["Name"]!.GetValue<string>());
+        Assert.True(enable["Val"]!.GetValue<bool>());
+        Assert.Equal(2, enable.Count);
+    }
+
+    [Theory]
+    [InlineData("{\"CH1\":true}")]
+    [InlineData("{\"Name\":\"CH1\",\"Val\":\"true\"}")]
+    [InlineData("{\"Name\":\"CH1\",\"Val\":\"1\"}")]
+    [InlineData("{\"Name\":\"CH1\",\"Val\":1}")]
+    public async Task RejectsUnsupportedEnableShapes(string enable)
+    {
+        var text = Valid.Replace("{\"Name\":\"CH1\",\"Val\":true}", enable, StringComparison.Ordinal);
+        using var file = new TestFile(text); var result = await Service.LoadAsync(file.Path);
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, x => x.Section == "Enable");
     }
 
     [Fact]

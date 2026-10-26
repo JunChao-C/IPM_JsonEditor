@@ -28,7 +28,7 @@ public sealed partial class ValidationService
     }
 
     public bool IsFatalOnLoad(ValidationError error) =>
-        error.Field is "TestItemCFG" or "TopTestItem" or "SubTestItem" or "Enable" or "ChannelName";
+        error.Field is "TestItemCFG" or "TopTestItem" or "SubTestItem" or "Enable" or "ChannelName" or "EnableVal";
 
     public string? ValidateNumeric(FlexibleText value)
     {
@@ -74,7 +74,7 @@ public sealed partial class ValidationService
                 else if (!channels.Add(enable.ChannelName.Trim()))
                     errors.Add(new($"Enable 通道名称重复：{enable.ChannelName}", ti, si, "Enable", ei, "ChannelName"));
                 if (!enable.BooleanTypeValid)
-                    errors.Add(new("Enable 状态必须是布尔值", ti, si, "Enable", ei, "IsEnabled"));
+                    errors.Add(new("Enable 的 Val 必须是 true 或 false", ti, si, "Enable", ei, "EnableVal"));
             }
 
             ValidateRowNameUniqueness(sub.Parameters.Select(x => x.Name), "ParamCFG", ti, si, errors);

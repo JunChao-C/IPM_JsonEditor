@@ -559,7 +559,7 @@ public sealed class EnableRowViewModel(MainWindowViewModel owner, EnableItem mod
     public override string this[string columnName] => columnName switch
     {
         nameof(ChannelName) when !model.ChannelNameValid || string.IsNullOrWhiteSpace(model.ChannelName) => "通道名称不能为空",
-        nameof(IsEnabled) when !model.BooleanTypeValid => "必须是布尔值",
+        nameof(IsEnabled) when !model.BooleanTypeValid => "Val 必须是 true 或 false",
         _ => string.Empty
     };
     public void Refresh() => OnPropertyChanged(nameof(IsEnabled));

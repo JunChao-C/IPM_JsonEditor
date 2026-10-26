@@ -12,3 +12,4 @@
 10. 默认使用客户模式；全编辑模式可编辑名称和 Unit，并可新增、删除、重命名主项、子项、Enable、ParamCFG 与 Limits。
 11. 全编辑入口用于防止误操作，不是安全权限控制；记住设置时只写入当前 Windows 用户的本地设置。
 12. 全编辑模式下，在左侧项目树、Enable 区域、ParamCFG 表格或 Limits 表格右键执行新增、重命名和删除。
+13. Enable 数组元素固定写成 {"Name":"通道名","Val":true}，Val 必须是 JSON 布尔值 true 或 false。

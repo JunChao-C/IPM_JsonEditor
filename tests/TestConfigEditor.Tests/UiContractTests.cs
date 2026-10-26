@@ -59,12 +59,12 @@ public sealed class UiContractTests
     }
 
     [Fact]
-    public void ProjectAndInstallerDeclareVersion110()
+    public void ProjectAndInstallerDeclareVersion111()
     {
         var projectText = File.ReadAllText(SourcePath("src", "TestConfigEditor", "TestConfigEditor.csproj"));
         var installerText = File.ReadAllText(SourcePath("installer", "TestConfigEditor.iss"));
-        Assert.Contains("<Version>1.1.0</Version>", projectText);
-        Assert.Contains("#define MyAppVersion \"1.1.0\"", installerText);
+        Assert.Contains("<Version>1.1.1</Version>", projectText);
+        Assert.Contains("#define MyAppVersion \"1.1.1\"", installerText);
     }
 
     [Theory]

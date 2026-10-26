@@ -32,6 +32,7 @@ dotnet publish .\src\TestConfigEditor\TestConfigEditor.csproj `
 - 选择窗口先选择项目目录，再列出该项目的直接子项目录，并忽略 `FamilyCFG`（不区分大小写）
 - 也可通过“直接选择 JSON 文件”打开固定根目录以外的配置文件
 - 数值字段 `SetVal`、`Low`、`High` 以字符串保存，校验时按普通十进制数解析
+- `Enable` 数组元素固定使用 `{ "Name": "通道名", "Val": true }`；`Val` 必须是 JSON 布尔值，保存时同样写为布尔值
 - 每条 ParamCFG 必须满足 `Low ≤ SetVal ≤ High`
 - `CompType` 在界面显示中文，保存时写回约定的英文代码
 - 未知 JSON 字段不显示、不允许编辑，但保存时会置于已知字段之后重新写回
