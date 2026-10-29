@@ -12,6 +12,25 @@ public sealed class SaveAndUndoTests
     }
 
     [Fact]
+    public async Task SafeSaveDoesNotModifyReadOnlyFile()
+    {
+        using var file = new TestFile("old");
+        var validation = new ValidationService();
+        var json = new JsonConfigService(validation);
+        File.SetAttributes(file.Path, File.GetAttributes(file.Path) | FileAttributes.ReadOnly);
+        try
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                new FileService().SafeSaveAsync(file.Path, ValidConfig(), json));
+            Assert.Equal("old", await File.ReadAllTextAsync(file.Path));
+        }
+        finally
+        {
+            File.SetAttributes(file.Path, File.GetAttributes(file.Path) & ~FileAttributes.ReadOnly);
+        }
+    }
+
+    [Fact]
     public void UndoCoversFieldAndEnableChanges()
     {
         var undo = new UndoService(); var field = "old"; var enabled = false;

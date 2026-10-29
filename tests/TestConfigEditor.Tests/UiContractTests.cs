@@ -16,12 +16,23 @@ public sealed class UiContractTests
         Assert.Contains("TreeView.ContextMenu", text);
         Assert.Contains("DataGrid.ContextMenu", text);
         Assert.Contains("ContextMenuService.IsEnabled=\"{Binding IsFullEditEnabled}\"", text);
+        Assert.Contains("PreviewMouseWheel=\"DetailScroller_OnPreviewMouseWheel\"", text);
         Assert.DoesNotContain("<Button Content=\"新增", text);
         Assert.DoesNotContain("<Button Content=\"删除", text);
         Assert.Contains("Text=\"{Binding Location, Mode=OneWay}\"", text);
         Assert.Contains("Text=\"{Binding Message, Mode=OneWay}\"", text);
         var codeBehind = File.ReadAllText(SourcePath("src", "TestConfigEditor", "MainWindow.xaml.cs"));
         Assert.Contains("FindAncestor<TreeViewItem>(source)", codeBehind);
+        Assert.Equal(2, CountOccurrences(text, "PreparingCellForEdit=\"DataGrid_OnPreparingCellForEdit\""));
+        Assert.Equal(2, CountOccurrences(text, "ItemsSource=\"{x:Static services:UnitCatalog.PrefixOptions}\""));
+        Assert.Equal(2, CountOccurrences(text, "ItemsSource=\"{x:Static services:UnitCatalog.BaseOptions}\""));
+        Assert.Equal(2, CountOccurrences(text, "SelectedValue=\"{Binding UnitPrefix"));
+        Assert.Equal(2, CountOccurrences(text, "IsEditable=\"True\" ItemsSource=\"{x:Static services:UnitCatalog.BaseOptions}"));
+        Assert.Equal(2, CountOccurrences(text, "Padding=\"7,5,24,5\" ItemsSource=\"{x:Static services:UnitCatalog.PrefixOptions}"));
+        Assert.Contains("comboBox.DropDownOpened += ComboBox_OnDropDownOpened", codeBehind);
+        Assert.Contains("_openEditorComboBox?.IsDropDownOpen == true", codeBehind);
+        Assert.Contains("scroller.ScrollToVerticalOffset(targetOffset)", codeBehind);
+        Assert.Contains("ScrollTargetIntoDetailView(target)", codeBehind);
         Assert.DoesNotContain("ContainerFromElement(ProjectTree, source)", codeBehind);
     }
     [Fact]
@@ -44,6 +55,8 @@ public sealed class UiContractTests
         Assert.Contains("TargetType=\"ComboBox\"", text);
         Assert.Contains("TargetType=\"ComboBoxItem\"", text);
         Assert.Contains("PART_Popup", text);
+        Assert.Contains("PART_EditableTextBox", text);
+        Assert.Contains("Property=\"IsEditable\" Value=\"True\"", text);
         Assert.Contains("CornerRadius=\"6\"", text);
         Assert.Contains("#2478F2", text);
     }
@@ -59,12 +72,12 @@ public sealed class UiContractTests
     }
 
     [Fact]
-    public void ProjectAndInstallerDeclareVersion111()
+    public void ProjectAndInstallerDeclareVersion112()
     {
         var projectText = File.ReadAllText(SourcePath("src", "TestConfigEditor", "TestConfigEditor.csproj"));
         var installerText = File.ReadAllText(SourcePath("installer", "TestConfigEditor.iss"));
-        Assert.Contains("<Version>1.1.1</Version>", projectText);
-        Assert.Contains("#define MyAppVersion \"1.1.1\"", installerText);
+        Assert.Contains("<Version>1.1.2</Version>", projectText);
+        Assert.Contains("#define MyAppVersion \"1.1.2\"", installerText);
     }
 
     [Theory]

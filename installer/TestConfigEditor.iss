@@ -1,6 +1,6 @@
 #define MyAppName "TestConfigEditor"
 #define MyAppDisplayName "测试配置编辑器"
-#define MyAppVersion "1.1.1"
+#define MyAppVersion "1.1.2"
 #define MyAppPublisher "IPM"
 #define MyAppExeName "TestConfigEditor.exe"
 #ifndef PublishDir

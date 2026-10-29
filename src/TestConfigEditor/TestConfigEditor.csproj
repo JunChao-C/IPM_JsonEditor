@@ -10,10 +10,10 @@
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <AssemblyName>TestConfigEditor</AssemblyName>
     <RootNamespace>TestConfigEditor</RootNamespace>
-    <Version>1.1.1</Version>
-    <FileVersion>1.1.1.0</FileVersion>
-    <AssemblyVersion>1.1.1.0</AssemblyVersion>
-    <InformationalVersion>1.1.1</InformationalVersion>
+    <Version>1.1.2</Version>
+    <FileVersion>1.1.2.0</FileVersion>
+    <AssemblyVersion>1.1.2.0</AssemblyVersion>
+    <InformationalVersion>1.1.2</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>测试配置编辑器</Product>
     <Company>IPM</Company>

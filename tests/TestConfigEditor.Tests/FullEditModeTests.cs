@@ -8,7 +8,7 @@ namespace TestConfigEditor.Tests;
 public sealed class FullEditModeTests
 {
     [Fact]
-    public void CustomerModeKeepsStructuralCommandsAndProtectedFieldsLocked()
+    public void CustomerModeKeepsStructuralCommandsAndNamesLockedButAllowsUnitEdits()
     {
         var config = Config();
         var vm = Create(config, new FakeDialogs(), new MemoryEditorSettingsStore());
@@ -18,15 +18,21 @@ public sealed class FullEditModeTests
         Assert.False(vm.AddSubItemCommand.CanExecute(null));
         vm.ParameterRows[0].Name = "Changed";
         vm.ParameterRows[0].Unit = "mA";
+        vm.ParameterRows[0].SetVal = "1";
         vm.LimitRows[0].Name = "ChangedLimit";
         vm.LimitRows[0].Unit = "mV";
+        vm.LimitRows[0].Low = "1";
         vm.EnableRows[0].ChannelName = "ChangedChannel";
 
         var sub = config.TestItems[0].SubTestItems[0];
         Assert.Equal("Param", sub.Parameters[0].Name.Value);
         Assert.Equal("A", sub.Parameters[0].Unit.Value);
+        Assert.Equal("0.001", sub.Parameters[0].SetVal.Value);
+        Assert.Equal("mA", vm.ParameterRows[0].Unit);
         Assert.Equal("Limit", sub.Limits[0].Name.Value);
-        Assert.Equal("A", sub.Limits[0].Unit.Value);
+        Assert.Equal("V", sub.Limits[0].Unit.Value);
+        Assert.Equal("0.001", sub.Limits[0].Low.Value);
+        Assert.Equal("mV", vm.LimitRows[0].Unit);
         Assert.Equal("Channel", sub.Enable[0].ChannelName);
     }
 
@@ -120,21 +126,73 @@ public sealed class FullEditModeTests
 
         vm.EnableRows[0].ChannelName = "NewChannel";
         vm.ParameterRows[0].Name = "NewParam";
-        vm.ParameterRows[0].Unit = "mA";
+        vm.ParameterRows[0].Unit = "mV";
         vm.LimitRows[0].Name = "NewLimit";
-        vm.LimitRows[0].Unit = "mA";
+        vm.LimitRows[0].Unit = "mV";
 
         Assert.Equal("NewChannel", sub.Enable[0].ChannelName);
         Assert.Equal("NewParam", sub.Parameters[0].Name.Value);
-        Assert.Equal("mA", sub.Parameters[0].Unit.Value);
+        Assert.Equal("V", sub.Parameters[0].Unit.Value);
+        Assert.Equal("mV", vm.ParameterRows[0].Unit);
         Assert.Equal("NewLimit", sub.Limits[0].Name.Value);
-        Assert.Equal("mA", sub.Limits[0].Unit.Value);
+        Assert.Equal("V", sub.Limits[0].Unit.Value);
+        Assert.Equal("mV", vm.LimitRows[0].Unit);
         for (var index = 0; index < 5; index++) vm.UndoCommand.Execute(null);
         Assert.Equal("Channel", sub.Enable[0].ChannelName);
         Assert.Equal("Param", sub.Parameters[0].Name.Value);
         Assert.Equal("A", sub.Parameters[0].Unit.Value);
         Assert.Equal("Limit", sub.Limits[0].Name.Value);
         Assert.Equal("A", sub.Limits[0].Unit.Value);
+    }
+
+    [Fact]
+    public void BaseJsonValuesAreDisplayedWithEngineeringUnitsAndSerializedInBaseUnits()
+    {
+        var config = Config();
+        var sub = config.TestItems[0].SubTestItems[0];
+        sub.Parameters[0].SetVal.Value = "0.001";
+        sub.Parameters[0].Low.Value = "0.0005";
+        sub.Parameters[0].High.Value = "0.002";
+        sub.Parameters[0].Unit.Value = "A";
+        sub.Limits[0].Low.Value = "1000";
+        sub.Limits[0].High.Value = "2000";
+        sub.Limits[0].Unit.Value = "Hz";
+        var vm = Create(config, new FakeDialogs(), new MemoryEditorSettingsStore());
+
+        Assert.Equal("mA", vm.ParameterRows[0].Unit);
+        Assert.Equal("1", vm.ParameterRows[0].SetVal);
+        Assert.Equal("0.5", vm.ParameterRows[0].Low);
+        Assert.Equal("2", vm.ParameterRows[0].High);
+        Assert.Equal("kHz", vm.LimitRows[0].Unit);
+        Assert.Equal("1", vm.LimitRows[0].Low);
+        Assert.Equal("2", vm.LimitRows[0].High);
+
+        vm.ParameterRows[0].SetVal = "1.5";
+        vm.LimitRows[0].High = "3";
+        var json = new JsonConfigService(new ValidationService()).Serialize(config);
+        Assert.Contains("\"SetVal\": \"0.0015\"", json);
+        Assert.Contains("\"Unit\": \"A\"", json);
+        Assert.Contains("\"High\": \"3000\"", json);
+        Assert.Contains("\"Unit\": \"Hz\"", json);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("custom")]
+    public void EmptyAndUnknownUnitsRemainUnconvertedAndEditable(string? originalUnit)
+    {
+        var config = Config();
+        var parameter = config.TestItems[0].SubTestItems[0].Parameters[0];
+        parameter.SetVal.Value = "0.001";
+        parameter.Unit.Value = originalUnit;
+        var vm = Create(config, new FakeDialogs(), new MemoryEditorSettingsStore());
+
+        Assert.Equal(originalUnit, vm.ParameterRows[0].Unit);
+        Assert.Equal("0.001", vm.ParameterRows[0].SetVal);
+        vm.ParameterRows[0].Unit = "legacy-unit";
+        vm.ParameterRows[0].SetVal = "2";
+        Assert.Equal("legacy-unit", parameter.Unit.Value);
+        Assert.Equal("2", parameter.SetVal.Value);
     }
 
     [Fact]

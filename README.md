@@ -43,7 +43,8 @@ dotnet publish .\src\TestConfigEditor\TestConfigEditor.csproj `
 - 配置选择：先选择项目，再选择子项目录；也可直接浏览并选择 JSON 文件
 - 工具栏：打开配置、重新加载、保存、校验配置
 - 快捷键：`Ctrl+S` 保存，`Ctrl+Z` 撤销，`Ctrl+F2` 打开编辑模式设置
-- 默认客户模式保持原有限制；全编辑模式可编辑名称和 Unit，并可新增、删除、重命名主项、子项、Enable、ParamCFG 与 Limits
+- 默认客户模式可编辑 Unit，但名称和配置结构保持受限；全编辑模式进一步开放名称及主项、子项、Enable、ParamCFG 与 Limits 的新增、删除和重命名
+- Unit 支持 `p/n/µ/m/无前缀/k/M/G` 与 `A、V、W、Ω、H、F、Hz`；界面使用工程单位，JSON 始终保存基本单位（`Ω` 保存为 `Ohm`）
 - 全编辑模式的结构操作集中在左侧项目树、Enable 区域、ParamCFG 表格和 Limits 表格的右键菜单中
 - 新增主项或子项时从当前 JSON 的任意同类项目选择模板；新增 ParamCFG 或 Limits 时从当前子项选择模板
 - 全编辑模式仅用于防止误操作，不是身份认证或安全权限边界；“下次启动时无需再次选择”只保存在当前 Windows 用户设置中

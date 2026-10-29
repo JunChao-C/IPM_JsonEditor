@@ -566,15 +566,106 @@ public sealed class EnableRowViewModel(MainWindowViewModel owner, EnableItem mod
     public void RefreshMode() => OnPropertyChanged(nameof(IsFullEditEnabled));
 }
 
-public sealed class ParamRowViewModel(MainWindowViewModel owner, ParamCfgItem model) : EditableRowViewModel(owner)
+public abstract class UnitAwareRowViewModel : EditableRowViewModel
 {
+    private readonly FlexibleText unit;
+    private readonly string[] numericProperties;
+    private string? displayUnit;
+    private bool conversionEnabled;
+
+    protected UnitAwareRowViewModel(MainWindowViewModel owner, FlexibleText unit, string? referenceValue,
+        params string[] numericProperties) : base(owner)
+    {
+        this.unit = unit;
+        this.numericProperties = numericProperties;
+        conversionEnabled = unit.HasValidJsonType && UnitCatalog.IsJsonBaseUnit(unit.Value);
+        displayUnit = conversionEnabled ? UnitCatalog.SelectDisplayUnit(unit.Value, referenceValue) : unit.Value;
+    }
+
+    public string? Unit
+    {
+        get => displayUnit;
+        set
+        {
+            var recognized = UnitCatalog.TryGetDisplayUnit(value, out var selected);
+            var nextDisplay = recognized ? selected.DisplayName : value;
+            var nextJson = recognized ? selected.JsonName : value;
+            if (unit.HasValidJsonType && string.Equals(unit.Value, nextJson, StringComparison.Ordinal))
+            {
+                if (conversionEnabled == recognized && string.Equals(displayUnit, nextDisplay, StringComparison.Ordinal)) return;
+                displayUnit = nextDisplay;
+                conversionEnabled = recognized;
+                NotifyUnitAndValues();
+                return;
+            }
+
+            var oldValue = unit.Value;
+            var oldType = unit.HasValidJsonType;
+            var oldDisplay = displayUnit;
+            var oldConversion = conversionEnabled;
+            Owner.Change(
+                () => { unit.Value = nextJson; displayUnit = nextDisplay; conversionEnabled = recognized; },
+                () => { unit.Value = oldValue; unit.HasValidJsonType = oldType; displayUnit = oldDisplay; conversionEnabled = oldConversion; },
+                NotifyUnitAndValues);
+        }
+    }
+
+    public string UnitPrefix
+    {
+        get => UnitCatalog.TryGetDisplayUnit(displayUnit, out var selected) ? selected.PrefixSymbol : string.Empty;
+        set
+        {
+            if (!UnitCatalog.TryGetDisplayUnit(displayUnit, out var current) ||
+                !UnitCatalog.TryComposeDisplayUnit(value, current.BaseDisplayName, out var selected)) return;
+            Unit = selected.DisplayName;
+        }
+    }
+
+    public string? UnitBase
+    {
+        get => UnitCatalog.TryGetDisplayUnit(displayUnit, out var selected)
+            ? selected.BaseDisplayName
+            : displayUnit;
+        set
+        {
+            var prefix = UnitCatalog.TryGetDisplayUnit(displayUnit, out var current)
+                ? current.PrefixSymbol
+                : string.Empty;
+            Unit = UnitCatalog.TryComposeDisplayUnit(prefix, value, out var selected)
+                ? selected.DisplayName
+                : value;
+        }
+    }
+
+    public bool CanSelectUnitPrefix => UnitCatalog.TryGetDisplayUnit(displayUnit, out _);
+
+    protected string? DisplayValue(FlexibleText field) =>
+        UnitCatalog.ToDisplayValue(field.Value, displayUnit, conversionEnabled);
+
+    protected void ChangeDisplayValue(FlexibleText field, string? value, string propertyName) =>
+        ChangeText(field, UnitCatalog.ToBaseValue(value, displayUnit, conversionEnabled), propertyName);
+
+    private void NotifyUnitAndValues()
+    {
+        OnPropertyChanged(nameof(Unit));
+        OnPropertyChanged(nameof(UnitPrefix));
+        OnPropertyChanged(nameof(UnitBase));
+        OnPropertyChanged(nameof(CanSelectUnitPrefix));
+        foreach (var property in numericProperties) OnPropertyChanged(property);
+    }
+}
+
+public sealed class ParamRowViewModel : UnitAwareRowViewModel
+{
+    private readonly ParamCfgItem model;
+    public ParamRowViewModel(MainWindowViewModel owner, ParamCfgItem model)
+        : base(owner, model.Unit, model.SetVal.Value, nameof(SetVal), nameof(Low), nameof(High)) => this.model = model;
     internal ParamCfgItem Model => model;
     public bool IsFullEditEnabled => Owner.IsFullEditEnabled;
     public string? Name { get => model.Name.Value; set { if (Owner.IsFullEditEnabled) ChangeText(model.Name, value, nameof(Name)); } }
-    public string? SetVal { get => model.SetVal.Value; set => ChangeText(model.SetVal, value, nameof(SetVal)); }
-    public string? Low { get => model.Low.Value; set => ChangeText(model.Low, value, nameof(Low)); }
-    public string? High { get => model.High.Value; set => ChangeText(model.High, value, nameof(High)); }
-    public string? Unit { get => model.Unit.Value; set { if (Owner.IsFullEditEnabled) ChangeText(model.Unit, value, nameof(Unit)); } }
+    public string? SetVal { get => DisplayValue(model.SetVal); set => ChangeDisplayValue(model.SetVal, value, nameof(SetVal)); }
+    public string? Low { get => DisplayValue(model.Low); set => ChangeDisplayValue(model.Low, value, nameof(Low)); }
+    public string? High { get => DisplayValue(model.High); set => ChangeDisplayValue(model.High, value, nameof(High)); }
     public string? Comment { get => model.Comment.Value; set => ChangeText(model.Comment, value, nameof(Comment)); }
     public override string this[string name] => name switch
     {
@@ -585,15 +676,17 @@ public sealed class ParamRowViewModel(MainWindowViewModel owner, ParamCfgItem mo
     public void RefreshMode() => OnPropertyChanged(nameof(IsFullEditEnabled));
 }
 
-public sealed class LimitRowViewModel(MainWindowViewModel owner, LimitItem model) : EditableRowViewModel(owner)
+public sealed class LimitRowViewModel : UnitAwareRowViewModel
 {
+    private readonly LimitItem model;
+    public LimitRowViewModel(MainWindowViewModel owner, LimitItem model)
+        : base(owner, model.Unit, LimitReference(model), nameof(Low), nameof(High)) => this.model = model;
     internal LimitItem Model => model;
     public bool IsFullEditEnabled => Owner.IsFullEditEnabled;
     public string? Name { get => model.Name.Value; set { if (Owner.IsFullEditEnabled) ChangeText(model.Name, value, nameof(Name)); } }
     public string? CompType { get => model.CompType.Value; set => ChangeText(model.CompType, value, nameof(CompType)); }
-    public string? Low { get => model.Low.Value; set => ChangeText(model.Low, value, nameof(Low)); }
-    public string? High { get => model.High.Value; set => ChangeText(model.High, value, nameof(High)); }
-    public string? Unit { get => model.Unit.Value; set { if (Owner.IsFullEditEnabled) ChangeText(model.Unit, value, nameof(Unit)); } }
+    public string? Low { get => DisplayValue(model.Low); set => ChangeDisplayValue(model.Low, value, nameof(Low)); }
+    public string? High { get => DisplayValue(model.High); set => ChangeDisplayValue(model.High, value, nameof(High)); }
     public string? Comment { get => model.Comment.Value; set => ChangeText(model.Comment, value, nameof(Comment)); }
     public override string this[string name] => name switch
     {
@@ -604,4 +697,11 @@ public sealed class LimitRowViewModel(MainWindowViewModel owner, LimitItem model
         nameof(Unit) when !model.Unit.HasValidJsonType => "必须是字符串或 null", nameof(Comment) when !model.Comment.HasValidJsonType => "必须是字符串或 null", _ => string.Empty
     };
     public void RefreshMode() => OnPropertyChanged(nameof(IsFullEditEnabled));
+
+    private static string? LimitReference(LimitItem model) =>
+        decimal.TryParse(model.Low.Value,
+            System.Globalization.NumberStyles.AllowLeadingSign | System.Globalization.NumberStyles.AllowDecimalPoint,
+            System.Globalization.CultureInfo.InvariantCulture, out var low) && low != 0
+                ? model.Low.Value
+                : model.High.Value;
 }
